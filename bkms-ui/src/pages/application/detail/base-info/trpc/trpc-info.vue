@@ -77,7 +77,7 @@
       <div class="flex flex-col gap-[16px]">
         <BkmsContent
           class="info-title shadow-[0_2px_4px_0_#1919290d]"
-          :title="$t('基础信息')"
+          :title="$t('基础信息11')"
         >
           <div class="grid grid-cols-2 gap-[12px] gap-y-2 p-[16px] pl-[60px] bg-[#fff]">
             <FieldItem
@@ -350,6 +350,12 @@
 
         <div class="flex items-center gap-[12px] mt-[8px]">
           <Button
+            theme="primary"
+            @click="showFailureAlertSlider = true"
+          >
+            {{ $t('测试告警视图') }}
+          </Button>
+          <Button
             theme="danger"
             @click="showDeleteDialog = true"
           >
@@ -363,6 +369,8 @@
           </div>
         </div>
       </div>
+      <!-- 测试告警视图侧滑 -->
+      <FailureAlertSideslider v-model:is-show="showFailureAlertSlider" />
       <!-- 删除应用弹窗 -->
       <DeleteAppDialog v-model:is-show="showDeleteDialog" />
       <!-- 构建编辑 -->
@@ -395,6 +403,7 @@
   import { useAppDetail } from '~/stores/app-detail';
 
   import EditBuilderConfig from './edit-builder-config.vue';
+  import FailureAlertSideslider from './failure-alert-sideslider.vue';
 
   type BuilderData = {
     imageBuildConfig?: BuildConfigOutputObj['imageBuildConfig'];
@@ -415,6 +424,9 @@
 
   // 删除应用
   const showDeleteDialog = ref(false);
+
+  // 测试 @blueking/monitor-failure-view 告警视图侧滑
+  const showFailureAlertSlider = ref(false);
 
   // 推荐版本号展示文本
   const tagConfigDisplayText = computed(() => getTagConfigDisplayText(appData.value?.buildConfig?.tagConfig, t));

@@ -34,6 +34,10 @@ interface ImportMetaEnv {
   readonly BK_GOLANG_PROXY_URL: string;
   readonly BK_LOGIN_URL: string;
   readonly BK_MONITOR: string;
+  /** 本地调试 failure-view 时，从监控站点复制的 Cookie（vite 反代注入） */
+  readonly BK_MONITOR_DEV_COOKIE?: string;
+  /** 本地调试 failure-view 时，监控 CSRF Token（与 Cookie 中 csrftoken 一致） */
+  readonly BK_MONITOR_DEV_CSRF?: string;
   readonly BK_NODE_ENV: string;
   readonly BK_POLARIS_URL: string;
   readonly BK_SITE_URL: string;

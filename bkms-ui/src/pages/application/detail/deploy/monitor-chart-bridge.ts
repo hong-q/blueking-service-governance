@@ -20,6 +20,7 @@ import type { App } from 'vue';
 
 import { i18n } from '~/modules/i18n';
 import { BkintegrationsBkmonitorService } from '~/api/modules/v1';
+import { alertEventTsStub, alertGraphQueryStub } from '~/pages/application/detail/deploy/failure-view-runtime';
 
 import type { MetricTimeSeries, TimeSeriesItem } from '~/@types/v1/bkintegrations-bkmonitor';
 
@@ -92,11 +93,16 @@ export function isPercentUnit(unit?: string): boolean {
   return u === 'percent' || u === '%' || u.includes('percent') || u.includes('%');
 }
 
-/** 在应用入口注册全局 $api，供 ExploreChart 内部 useEcharts 调用 */
+/** 在应用入口注册全局 $api，供 ExploreChart / failure-view 内部调用 */
 export function registerMonitorChartApi(app: App): void {
   (app.config.globalProperties as Record<string, unknown>).$api = {
     bkmonitor: {
       getInstanceTimeSeries,
+    },
+    // failure-view 告警图表依赖 alert_v2；当前为占位实现，后续可替换为真实监控接口
+    alert_v2: {
+      alertGraphQuery: alertGraphQueryStub,
+      alertEventTs: alertEventTsStub,
     },
   };
 }

@@ -37,13 +37,18 @@ echarts.use([
 ]);
 
 import { getUser } from '~/api/modules/user';
+import { setupFailureViewWindowGlobals } from '~/pages/application/detail/deploy/failure-view-runtime';
 import { registerMonitorChartApi } from '~/pages/application/detail/deploy/monitor-chart-bridge.js';
 import { useUserStore } from '~/stores/user';
+
+// failure-view 包 axios baseURL 在 import 时固化，应用启动即补齐 window 契约
+setupFailureViewWindowGlobals();
 
 import App from './App.vue';
 import '~/fonts/iconcool';
 
 import '@blueking/monitor-vue3-components/index.css';
+import '@blueking/monitor-failure-view/index.css';
 
 // 包内 DateRange / dayjs.tz 依赖 window.timezone（蓝鲸运行环境通常已设置）；
 // 本应用未设置，这里兜底为本地 IANA 时区，避免图表刷新时因 timezone 解析出错卡死。

@@ -29,6 +29,43 @@ import VueDevTools from 'vite-plugin-vue-devtools';
 import Layouts from 'vite-plugin-vue-layouts';
 import SvgLoader from 'vite-svg-loader';
 
+/** failure-view 内联 monitor-api 会请求的路径前缀 */
+const MONITOR_PROXY_PATHS = ['/rest', '/fta', '/apm', '/alert', '/query-api'] as const;
+
+/** 生成监控平台 dev 反代配置（对齐 bkmonitor/webpack local.settings.js 约定） */
+function createMonitorDevProxy(env: Record<string, string>): Record<string, object> {
+  const monitorTarget = (env.BK_MONITOR || '').replace(/\/$/, '');
+  if (!monitorTarget) return {};
+
+  let monitorHost = monitorTarget;
+  try {
+    monitorHost = new URL(monitorTarget).host;
+  } catch {
+    monitorHost = monitorTarget.replace(/^https?:\/\//i, '');
+  }
+
+  const headers: Record<string, string> = {
+    referer: monitorTarget,
+    origin: monitorTarget,
+    host: monitorHost,
+  };
+  if (env.BK_MONITOR_DEV_COOKIE) {
+    headers.Cookie = env.BK_MONITOR_DEV_COOKIE;
+  }
+  if (env.BK_MONITOR_DEV_CSRF) {
+    headers['X-CSRFToken'] = env.BK_MONITOR_DEV_CSRF;
+  }
+
+  const proxyOptions = {
+    target: monitorTarget,
+    changeOrigin: true,
+    secure: true,
+    headers,
+  };
+
+  return Object.fromEntries(MONITOR_PROXY_PATHS.map(path => [path, proxyOptions]));
+}
+
 export default ({ mode }: { mode: string }) => {
   const env = loadEnv(mode, process.cwd(), 'BK_');
   const isDev = mode === 'development';
@@ -92,6 +129,8 @@ export default ({ mode }: { mode: string }) => {
             'sec-fetch-dest': 'empty',
           },
         },
+        // failure-view 内联 monitor-api：同源 /rest、/fta 等反代到 BK_MONITOR，并携带监控 Cookie/CSRF
+        ...createMonitorDevProxy(env),
       },
     },
 
