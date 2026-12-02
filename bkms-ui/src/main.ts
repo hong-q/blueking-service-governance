@@ -41,6 +41,7 @@ import { getUser } from '~/api/modules/user';
 import { getUserDisplayConfig } from '~/common/bk-user-api';
 import { initTheme } from '~/composables/use-theme';
 import { scopeIconSpriteIds } from '~/fonts/icon-sprite';
+import { i18n as appI18n, loadLanguageAsync } from '~/modules/i18n';
 import { registerMonitorChartApi } from '~/pages/application/detail/deploy/monitor-chart-bridge.js';
 import { isDesignerFrameLocation } from '~/pages/designer/preview/designer-route';
 import { useFrontendFeaturesStore } from '~/stores/frontend-features';
@@ -49,12 +50,29 @@ import { useUserStore } from '~/stores/user';
 import App from './App.vue';
 import '~/fonts/iconcool';
 
+import '@blueking/monitor-log-table/index.css';
 import '@blueking/monitor-vue3-components/index.css';
+import '@blueking/tdesign-ui/vue3/index.css';
 
 // 包内 DateRange / dayjs.tz 依赖 window.timezone（蓝鲸运行环境通常已设置）；
 // 本应用未设置，这里兜底为本地 IANA 时区，避免图表刷新时因 timezone 解析出错卡死。
-const w = window as unknown as Record<string, string>;
+const w = window as unknown as Record<string, unknown>;
 if (!w.timezone) w.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// monitor-api 在包首次 import 时固化 baseURL；必须先准备运行时全局变量，再动态加载 log-table 包。
+const monitorHost = import.meta.env.BK_MONITOR?.trim() || '';
+const monitorSiteUrl = import.meta.env.BK_SITE_URL?.trim() || '/';
+w.site_url = monitorSiteUrl;
+w.bk_url = monitorSiteUrl;
+w.AJAX_URL_PREFIX = '/apm_log_forward/bklog/api/v1';
+w.__BK_WEWEB_DATA__ = {
+  ...(w.__BK_WEWEB_DATA__ && typeof w.__BK_WEWEB_DATA__ === 'object' ? w.__BK_WEWEB_DATA__ : {}),
+  host: '',
+};
+w.bk_paas_host = monitorHost;
+w.bk_monitor_url = monitorHost;
+w.csrf_cookie_name = 'bkmonitor_csrftoken';
+w.source_app = 'log';
 
 // 主题覆写作用域：src/styles/theme 下 generated/ 与 manual/ 的选择器统一以 body.bkms-themed 为前缀；
 // 挂 body 而非 app 根，teleport 到 body 的弹层（Modal/下拉/Message）天然在作用域内
@@ -89,6 +107,11 @@ import '~/styles/theme/index.css';
 let mounted = false;
 
 async function bootstrap() {
+  const {
+    i18nMessages,
+    directives: monitorLogTableDirectives,
+    setupPackageI18n,
+  } = await import('@blueking/monitor-log-table');
   let res: Parameters<ReturnType<typeof useUserStore>['setUserInfo']>[0] | undefined;
   if (isDesignerFrameLocation()) {
     const { isolateRequests } = await import('./pages/designer/preview/request-isolation');
@@ -99,10 +122,17 @@ async function bootstrap() {
     res = await getUser();
   }
   const app = createApp(App);
+  app.use(monitorLogTableDirectives);
   // 安装modules下面所有模块
   Object.values(import.meta.glob<{ install: UserModule }>('./modules/*.ts', { eager: true })).forEach(i => {
     i.install?.({ app });
   });
+  // 等应用默认语言加载完成后再 merge，避免被 i18n 模块的 setLocaleMessage 覆盖
+  await loadLanguageAsync('zh-CN');
+  appI18n.global.mergeLocaleMessage('zh-CN', i18nMessages.zhCN);
+  appI18n.global.mergeLocaleMessage('en-US', i18nMessages.enUS);
+  // 包内工具函数直接读 window.i18n.t()，让它指向消费方实例
+  setupPackageI18n(appI18n);
   const userStore = useUserStore();
   if (res) userStore.setUserInfo(res);
   await useFrontendFeaturesStore().load();

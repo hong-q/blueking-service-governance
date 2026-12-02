@@ -21,7 +21,11 @@ interface Window {
   readonly BK_BCS: string;
   readonly BK_BKMS_APP_VERSION: string;
   readonly BK_DOC_URL: string;
+  /** 日志平台前端地址，由 trace-slider 自动从 enhancedContext 获取或由宿主预先设置。 */
+  bk_log_search_url?: string;
   readonly BK_LOGIN_URL: string;
+  /** 监控平台前端地址，用于 trace/span 详情里的跨平台跳转。 */
+  bk_monitor_url?: string;
   readonly BK_SHARED_RES_BASE_JS_URL: string;
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports
   i18n: import('vue-i18n').I18nGlobal;

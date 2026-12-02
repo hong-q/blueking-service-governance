@@ -43,6 +43,22 @@ export default ({ mode }: { mode: string }) => {
     ...(env.BK_DEV_TENANT_ID ? { 'X-Bk-Tenant-Id': env.BK_DEV_TENANT_ID } : {}),
   };
 
+  // log-table / trace-slider 包内联的 monitor-api 使用相对路径，本地开发反代到监控后端
+  const monitorProxy = (() => {
+    if (!isDev || !env.BK_MONITOR?.startsWith('http')) return {};
+    const headers: Record<string, string> = {
+      referer: env.BK_MONITOR,
+      origin: env.BK_MONITOR,
+      host: new URL(env.BK_MONITOR).host,
+    };
+    if (env.BK_MONITOR_DEV_COOKIE) headers.Cookie = env.BK_MONITOR_DEV_COOKIE;
+    if (env.BK_MONITOR_DEV_CSRF) headers['X-CSRFToken'] = env.BK_MONITOR_DEV_CSRF;
+    const options = { target: env.BK_MONITOR, changeOrigin: true, secure: false, headers };
+    return Object.fromEntries(
+      ['/apm', '/rest', '/api', '/alert', '/fta', '/query-api', '/apm_log_forward'].map(prefix => [prefix, options]),
+    );
+  })();
+
   return defineConfig({
     base: env.BK_STATIC_URL,
 
@@ -61,6 +77,7 @@ export default ({ mode }: { mode: string }) => {
       // https: {},
       open: true,
       proxy: {
+        ...monitorProxy,
         '/simple_account': {
           target: env.BK_API_BASE_URL,
           changeOrigin: true,
@@ -141,10 +158,26 @@ export default ({ mode }: { mode: string }) => {
     // 生产镜像不产出 .map，降低源码泄露风险（Nginx 侧仍会拒绝 .map 访问）
     build: {
       sourcemap: isDev,
+      rollupOptions: {
+        // trace 侧滑是本地联调入口，生产构建不打包该包及其样式
+        external: isDev ? [] : ['@blueking/monitor-trace-slider', '@blueking/monitor-trace-slider/index.css'],
+      },
     },
 
     // 路径别名
     resolve: {
+      // 本地 file: 包自带 node_modules，去重确保 Vue/UI 依赖解析到应用侧同一实例
+      dedupe: [
+        'vue',
+        'vue-i18n',
+        'pinia',
+        'bkui-vue',
+        '@blueking/tdesign-ui',
+        'echarts',
+        'dayjs',
+        '@vueuse/core',
+        'lodash',
+      ],
       alias: {
         '~/': `${path.resolve(__dirname, 'src')}/`,
         '@/': `${path.resolve(__dirname, 'src')}/`,

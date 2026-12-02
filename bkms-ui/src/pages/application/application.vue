@@ -50,6 +50,26 @@
               />
               {{ $t('创建应用') }}
             </Button>
+            <Button
+              theme="default"
+              @click="openLogTableTest"
+            >
+              {{ $t('测试日志表格') }}
+            </Button>
+            <Button
+              v-if="isMonitorSliderTestEnabled"
+              theme="default"
+              @click="openTraceSliderTest"
+            >
+              {{ $t('测试 Trace 侧滑') }}
+            </Button>
+            <Button
+              v-if="isMonitorSliderTestEnabled"
+              theme="default"
+              @click="openSpanDetailsTest"
+            >
+              {{ $t('测试 Span 侧滑') }}
+            </Button>
           </div>
         </template>
         <template #right>
@@ -310,6 +330,28 @@
         @clear="handleClearFilters"
       />
     </Skeleton>
+    <LogTableSlider
+      v-if="isLogTableShow"
+      :is-show="isLogTableShow"
+      :panel-detail-params="logTablePanelDetailParams"
+      title="日志详情（测试）"
+      @close="isLogTableShow = false"
+    />
+    <TraceSlider
+      v-if="isMonitorSliderTestEnabled && isTraceSliderShow"
+      :app-name="traceTestAppName"
+      :biz-id="traceTestBizId"
+      :is-show="isTraceSliderShow"
+      :trace-id="traceTestTraceId"
+      @slider-close="isTraceSliderShow = false"
+    />
+    <SpanSlider
+      v-if="isMonitorSliderTestEnabled && isSpanDetailsShow"
+      :app-name="spanTestDetails.appName"
+      :is-show="isSpanDetailsShow"
+      :span-id="spanTestDetails.spanId"
+      @slider-close="isSpanDetailsShow = false"
+    />
   </main>
 </template>
 <script lang="ts" setup>
@@ -341,6 +383,7 @@
 
   import TypeIcon from './components/type-icon.vue';
   import GlobalView from './global-view.vue';
+  import { useMonitorSliders } from './monitor-slider-config';
 
   import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
   import type { AppDeployedEnvOutputObj, AppInfoOutputObj } from '~/@types/v1/app';
@@ -395,6 +438,24 @@
 
   // 表格查看模式
   const appTableMode = ref<'global' | 'list'>('list');
+
+  const {
+    isLogTableShow,
+    isMonitorSliderTestEnabled,
+    isSpanDetailsShow,
+    isTraceSliderShow,
+    LogTableSlider,
+    logTablePanelDetailParams,
+    openLogTableTest,
+    openSpanDetailsTest,
+    openTraceSliderTest,
+    SpanSlider,
+    spanTestDetails,
+    TraceSlider,
+    traceTestAppName,
+    traceTestBizId,
+    traceTestTraceId,
+  } = useMonitorSliders();
 
   // 使用 hooks 获取表格容器高度
   const { height: appTableHeight } = useElementHeight(appTableContentRef, {
