@@ -48,7 +48,13 @@
                 :height="24"
                 :width="24"
               />
-              {{ $t('创建应用') }}
+              {{ $t('创建应用1') }}
+            </Button>
+            <Button
+              theme="default"
+              @click="openLogTableTest"
+            >
+              {{ $t('测试日志表格') }}
             </Button>
           </div>
         </template>
@@ -327,10 +333,22 @@
         @clear="handleClearFilters"
       />
     </Skeleton>
+    <LogTableSlider
+      v-if="isLogTableShow"
+      :display-fields="logDisplayFields"
+      :get-fields-data="getLogFieldsData"
+      :get-table-data="getLogTableData"
+      :is-show="isLogTableShow"
+      refresh-key="log-table-test"
+      :source-list="logFields"
+      title="日志详情（测试）"
+      @close="isLogTableShow = false"
+      @update:display-fields="handleLogFieldsConfirm"
+    />
   </main>
 </template>
 <script lang="ts" setup>
-  import { computed, onBeforeMount, ref, watch } from 'vue';
+  import { computed, defineAsyncComponent, onBeforeMount, ref, watch } from 'vue';
 
   import { Table, TableColumn } from '@blueking/table';
   import { Button, Popover, Radio, SearchSelect, Select, Tag } from 'bkui-vue';
@@ -414,6 +432,55 @@
 
   // 表格查看模式
   const appTableMode = ref<'global' | 'list'>('list');
+
+  // 侧滑组件按需加载：避免未打开侧滑时就执行包内 i18n 初始化（测试环境无需安装该插件）
+  const LogTableSlider = defineAsyncComponent(() =>
+    import('@blueking/monitor-log-table').then(mod => mod.LogTableSlider),
+  );
+
+  // @blueking/monitor-log-table 测试：包内字段渲染用 field_name，列配置用 id/name，mock 同时提供
+  interface ITestLogField {
+    field_alias: string;
+    field_name: string;
+    field_type: string;
+    id: string;
+    name: string;
+    type: string;
+  }
+  const defaultLogDisplayFields = ['time', 'level', 'log'];
+  const logFields: ITestLogField[] = [
+    { id: 'time', field_name: 'time', name: '时间', field_alias: '时间', type: 'string', field_type: 'string' },
+    { id: 'level', field_name: 'level', name: '级别', field_alias: '级别', type: 'string', field_type: 'string' },
+    { id: 'log', field_name: 'log', name: '日志内容', field_alias: '日志内容', type: 'string', field_type: 'string' },
+  ];
+  const mockLogs = Array.from({ length: 50 }, (_, index) => ({
+    id: index,
+    time: `2026-12-01 12:00:${String(index).padStart(2, '0')}`,
+    level: index % 3 === 0 ? 'ERROR' : 'INFO',
+    log: `第 ${index} 条日志`,
+  }));
+  const isLogTableShow = ref(false);
+  const logDisplayFields = ref<string[]>([...defaultLogDisplayFields]);
+
+  function getLogFieldsData() {
+    return Promise.resolve({ fields: logFields });
+  }
+
+  function getLogTableData({ offset, size }: { offset: number; size: number }) {
+    return Promise.resolve({
+      list: mockLogs.slice(offset, offset + size),
+      total: mockLogs.length,
+    });
+  }
+
+  function handleLogFieldsConfirm(fields: string[]) {
+    // 确认空选择时恢复默认字段，避免出现完全没有列的表格
+    logDisplayFields.value = fields.length ? fields : [...defaultLogDisplayFields];
+  }
+
+  function openLogTableTest() {
+    isLogTableShow.value = true;
+  }
 
   // 使用 hooks 获取表格容器高度
   const { height: appTableHeight } = useElementHeight(appTableContentRef, {

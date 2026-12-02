@@ -127,6 +127,18 @@ export default ({ mode }: { mode: string }) => {
 
     // 路径别名
     resolve: {
+      // 本地 file: 包自带 node_modules，去重确保 Vue/UI 依赖解析到应用侧同一实例
+      dedupe: [
+        'vue',
+        'vue-i18n',
+        'pinia',
+        'bkui-vue',
+        '@blueking/tdesign-ui',
+        'echarts',
+        'dayjs',
+        '@vueuse/core',
+        'lodash',
+      ],
       alias: {
         '~/': `${path.resolve(__dirname, 'src')}/`,
         '@/': `${path.resolve(__dirname, 'src')}/`,

@@ -19,6 +19,7 @@
 import { createApp } from 'vue';
 
 import BkUserDisplayName from '@blueking/bk-user-display-name';
+import { i18nMessages, directives as monitorLogTableDirectives, setupPackageI18n } from '@blueking/monitor-log-table';
 import { LineChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TitleComponent, ToolboxComponent, TooltipComponent } from 'echarts/components';
 // @blueking/monitor-vue3-components 内部通过 echarts/core 的 init() 初始化图表，
@@ -40,6 +41,7 @@ echarts.use([
 import { getUser } from '~/api/modules/user';
 import { getUserDisplayConfig } from '~/common/bk-user-api';
 import { scopeIconSpriteIds } from '~/fonts/icon-sprite';
+import { i18n as appI18n, loadLanguageAsync } from '~/modules/i18n';
 import { registerMonitorChartApi } from '~/pages/application/detail/deploy/monitor-chart-bridge.js';
 import { useFrontendFeaturesStore } from '~/stores/frontend-features';
 import { useUserStore } from '~/stores/user';
@@ -47,7 +49,9 @@ import { useUserStore } from '~/stores/user';
 import App from './App.vue';
 import '~/fonts/iconcool';
 
+import '@blueking/monitor-log-table/index.css';
 import '@blueking/monitor-vue3-components/index.css';
+import '@blueking/tdesign-ui/vue3/index.css';
 
 // 包内 DateRange / dayjs.tz 依赖 window.timezone（蓝鲸运行环境通常已设置）；
 // 本应用未设置，这里兜底为本地 IANA 时区，避免图表刷新时因 timezone 解析出错卡死。
@@ -69,10 +73,17 @@ import 'uno.css';
 
 getUser().then(async res => {
   const app = createApp(App);
+  app.use(monitorLogTableDirectives);
   // 安装modules下面所有模块
   Object.values(import.meta.glob<{ install: UserModule }>('./modules/*.ts', { eager: true })).forEach(i => {
     i.install?.({ app });
   });
+  // 等应用默认语言加载完成后再 merge，避免被 i18n 模块的 setLocaleMessage 覆盖
+  await loadLanguageAsync('zh-CN');
+  appI18n.global.mergeLocaleMessage('zh-CN', i18nMessages.zhCN);
+  appI18n.global.mergeLocaleMessage('en-US', i18nMessages.enUS);
+  // 包内工具函数直接读 window.i18n.t()，让它指向消费方实例
+  setupPackageI18n(appI18n);
   const userStore = useUserStore();
   userStore.setUserInfo(res);
   await useFrontendFeaturesStore().load();
