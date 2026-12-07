@@ -170,19 +170,13 @@
           </div>
         </div>
         <div class="ml-[16px] mt-[24px]">
-          <PopConfirm
-            :content="$t('停用后将无法使用，请谨慎操作！')"
+          <Button
+            class="w-[88px]"
             :disabled="curSpace?.state !== spaceStore.spaceState.Ready"
-            placement="top"
-            :title="$t('确定停用该空间？')"
-            trigger="click"
-            width="280"
-            @confirm="handleChangeStatus"
+            @click="isShowStateDialog = true"
           >
-            <Button class="w-[88px]">
-              {{ $t('停用') }}
-            </Button>
-          </PopConfirm>
+            {{ $t('停用') }}
+          </Button>
         </div>
       </div>
     </div>
@@ -223,10 +217,10 @@
                   class="ml-[6px]"
                   :class="canViewCredential ? 'cursor-pointer hover:bkms-text-brand' : 'cursor-not-allowed opacity-40'"
                   fill="var(--bkms-neutral-4)"
-                  :title="$t('复制')"
+                :title="$t('复制')"
                   @click="handleCopyCredential"
-                >
-                </Copy>
+              >
+              </Copy>
               </span>
             </template>
           </FieldItem>
@@ -471,6 +465,11 @@
       >
     </template>
   </Sideslider>
+  <WorkspaceStateDialog
+    v-model:is-show="isShowStateDialog"
+    :workspace="curSpace"
+    @done="handleStateChanged"
+  />
 </template>
 
 <script setup lang="ts">
@@ -478,7 +477,7 @@
   import { computed, h, nextTick, onMounted, reactive, ref, watch } from 'vue';
 
   import { Table, TableColumn } from '@blueking/table';
-  import { Button, Form, InfoBox, Input, Message, PopConfirm, Radio, Sideslider, Tag } from 'bkui-vue';
+  import { Button, Form, InfoBox, Input, Message, Radio, Sideslider, Tag } from 'bkui-vue';
   import { Copy, Plus, Share } from 'bkui-vue/lib/icon';
   import { cloneDeep } from 'lodash-es';
   import { I18nT, useI18n } from 'vue-i18n';
@@ -493,6 +492,7 @@
   import Layout from '~/components/skeleton/skeleton-layout';
   import UserDisplay from '~/components/user-display.vue';
   import UserSelector from '~/components/user-selector.vue';
+  import WorkspaceStateDialog from '~/components/workspace-state-dialog.vue';
   import { useCopy } from '~/composables/use-copy';
   import useDebouncedRef from '~/composables/use-debounce';
   import { useImageRegistryCredential } from '~/composables/use-image-registry-credential';
@@ -539,15 +539,7 @@
   }
 
   // 停用
-  async function handleChangeStatus() {
-    await WorkspaceService.setWorkspaceState({
-      workspaceID: spaceStore.currentSpace,
-      state: 'Disabled',
-    });
-    // 返回类型为EmptyResponse，即无返回值，停用直接跳转至首页
-    router.replace({ name: 'home' });
-  }
-
+  const isShowStateDialog = ref(false);
   // 基本信息修改
   async function handleConfirm() {
     try {
@@ -565,6 +557,11 @@
     } finally {
       isLoading.value = false;
     }
+  }
+
+  function handleStateChanged() {
+    // 停用后空间不可访问，直接回到首页
+    router.replace({ name: 'home' });
   }
 
   const isLoading = ref(false);

@@ -200,7 +200,7 @@
               field="state"
               :label="$t('状态')"
               show-overflow="tooltip"
-              width="150"
+              width="220"
             >
               <template #default="{ row }: { row: WorkspaceInfoOutputObj }">
                 <span
@@ -218,32 +218,28 @@
                 </span>
                 <div
                   v-else
-                  class="flex"
+                  class="flex items-center"
                 >
-                  <PopConfirm
-                    :confirm-text="row?.state === spaceStore.spaceState.Ready ? $t('停用') : $t('启用')"
-                    :content="
-                      row?.state === spaceStore.spaceState.Ready
-                        ? $t('停用后将无法使用，请谨慎操作！')
-                        : $t('启用后将恢复该空间的所有功能')
-                    "
-                    placement="top"
-                    :title="
-                      row?.state === spaceStore.spaceState.Ready ? $t('确定停用该空间？') : $t('确定启用该空间？')
-                    "
-                    trigger="click"
-                    width="280"
-                    @confirm="() => handleChangeStatus(row)"
+                  <Switcher
+                    :before-change="() => handleChangeStatus(row)"
+                    theme="primary"
+                    :value="row?.state === spaceStore.spaceState.Ready"
+                  />
+                  <span
+                    class="ml-[10px] cursor-pointer"
+                    @click="handleChangeStatus(row)"
                   >
-                    <Switcher
-                      :disabled="false"
-                      theme="primary"
-                      :value="row?.state === spaceStore.spaceState.Ready"
-                    />
-                    <span class="ml-[10px]">
-                      {{ row?.state === spaceStore.spaceState.Ready ? $t('启用中') : $t('已停用') }}
-                    </span>
-                  </PopConfirm>
+                    {{ row?.state === spaceStore.spaceState.Ready ? $t('启用中') : $t('已停用') }}
+                  </span>
+                  <Button
+                    v-if="showStopLinkedProjects(row)"
+                    class="ml-[12px]"
+                    text
+                    theme="primary"
+                    @click="handleStopLinkedProjects(row)"
+                  >
+                    {{ $t('停用关联项目') }}
+                  </Button>
                 </div>
               </template>
             </TableColumn>
@@ -288,6 +284,12 @@
       v-model:is-show="isShowCreateSpace"
       @confirm="getWorkspaceList"
     />
+    <WorkspaceStateDialog
+      v-model:is-show="isShowStateDialog"
+      :mode="stateDialogMode"
+      :workspace="stateDialogWorkspace"
+      @done="getWorkspaceList"
+    />
   </div>
 </template>
 <script setup lang="ts">
@@ -295,12 +297,13 @@
 
   import { Table, TableColumn } from '@blueking/table';
   import { useDebounce } from '@vueuse/core';
-  import { Button, PopConfirm, SearchSelect, Switcher } from 'bkui-vue';
+  import { Button, SearchSelect, Switcher } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { useRouter } from 'vue-router';
   import { WorkspaceService } from '~/api/modules/v1';
   import { filterTimeFormat } from '~/common/util';
   import Layout from '~/components/skeleton/skeleton-layout';
+  import WorkspaceStateDialog from '~/components/workspace-state-dialog.vue';
   import { useLanguage } from '~/composables/use-language';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
   import useTableEmpty from '~/composables/use-table-empty';
@@ -435,6 +438,7 @@
       clearErrorType();
       // 根据当前 tab 状态设置分页总数
       pagination.value.count = curPageData.value.length;
+      await refreshLinkedProjectFlags();
     } catch (err) {
       console.error(err);
       setTypeToError();
@@ -466,24 +470,65 @@
   }
 
   // 改变空间状态
-  async function handleChangeStatus(row: WorkspaceInfoOutputObj) {
-    try {
-      const currentState = row.state;
-      const targetState =
-        currentState === spaceStore.spaceState.Ready ? spaceStore.spaceState.Disabled : spaceStore.spaceState.Ready;
-      await WorkspaceService.setWorkspaceState({
-        workspaceID: row.id ?? '',
-        state: targetState,
-      });
-      await getWorkspaceList();
-    } catch (error) {
-      console.error('Failed to change workspace status:', error);
-    }
+  const isShowStateDialog = ref(false);
+  const stateDialogWorkspace = ref<WorkspaceInfoOutputObj>();
+  const stateDialogMode = ref<'state' | 'stopLinked'>('state');
+  // 状态由弹窗提交后刷新列表决定，开关本身不切换
+  function handleChangeStatus(row: WorkspaceInfoOutputObj) {
+    stateDialogWorkspace.value = { ...row };
+    stateDialogMode.value = 'state';
+    isShowStateDialog.value = true;
+    return false;
   }
   // 清除筛选并搜索
   async function handleClearFilters() {
     searchValue.value = [];
     getWorkspaceList();
+  }
+  function handleStopLinkedProjects(row: WorkspaceInfoOutputObj) {
+    stateDialogWorkspace.value = { ...row };
+    stateDialogMode.value = 'stopLinked';
+    isShowStateDialog.value = true;
+  }
+
+  // 已停用且确实有关联项目才给出补停入口；没有关联项目时只改空间状态
+  const spacesWithLinkedProjects = ref<Record<string, boolean>>({});
+  let linkedProjectsRequestId = 0;
+  async function refreshLinkedProjectFlags() {
+    // 入口只针对仍处于 Ready 且支持补停的 bkci/bkmonitor 资源；列表阶段不判断平台管理权限。
+    // 请求序号用于丢弃搜索或刷新期间返回的过期结果。
+    const requestId = ++linkedProjectsRequestId;
+    const disabledSpaces = spaceStore.list.filter(item => item.id && item.state === spaceStore.spaceState.Disabled);
+    const next: Record<string, boolean> = {};
+    await Promise.all(
+      disabledSpaces.map(async space => {
+        const id = space.id as string;
+        try {
+          const resources = await WorkspaceService.listWorkspaceLinkedSystemRes(
+            { workspaceID: id },
+            { interceptorErr: false },
+          );
+          // bcs、unsupported 和 inUse 资源不能补停；权限问题在真正调用平台接口时返回。
+          next[id] =
+            resources?.some(
+              resource =>
+                resource.system !== 'bcs' &&
+                resource.state === 'Ready' &&
+                resource.blockedReason !== 'unsupported' &&
+                resource.blockedReason !== 'inUse',
+            ) ?? false;
+        } catch (error) {
+          console.error(error);
+          // 查不到时保留入口，弹窗里可以重试
+          next[id] = true;
+        }
+      }),
+    );
+    if (requestId !== linkedProjectsRequestId) return;
+    spacesWithLinkedProjects.value = next;
+  }
+  function showStopLinkedProjects(row: WorkspaceInfoOutputObj) {
+    return row.state === spaceStore.spaceState.Disabled && !!row.id && !!spacesWithLinkedProjects.value[row.id];
   }
 
   // 空间数据统计

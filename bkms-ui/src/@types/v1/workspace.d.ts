@@ -287,9 +287,20 @@ export interface DisableWorkspaceLinkedSystemResOutputObj {
   linkedSystemResources?: LinkedSystemResResultOutputObj[];
 }
 
+export interface LinkedSystemResUsedByWorkspaceOutputObj {
+  /**
+   * 空间名称
+   */
+  displayName?: string;
+  /**
+   * 空间 ID
+   */
+  id?: string;
+}
+
 export interface LinkedSystemResOutputObj {
   /**
-   * 不能启停的原因，为空表示可以启停。可选值：unsupported（平台不支持）、noPermission（没有资源管理权限）
+   * 不能启停的原因，为空表示可以启停。可选值：unsupported（平台不支持）、inUse（仍被其他空间使用）
    */
   blockedReason?: string;
   /**
@@ -300,6 +311,10 @@ export interface LinkedSystemResOutputObj {
    * 资源在平台的名称，查询平台失败时为资源 ID
    */
   name?: string;
+  /**
+   * 仍在使用该资源的其他空间，仅 blockedReason 为 inUse 时非空
+   */
+  usedByWorkspaces?: LinkedSystemResUsedByWorkspaceOutputObj[];
   /**
    * 来源，可选值：created（随空间创建）、bound（绑定的已有资源）
    */
