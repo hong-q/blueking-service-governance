@@ -16,8 +16,14 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-declare module '@blueking/monitor-log-table' {
+declare module '@blueking/monitor-slider/log-table' {
   import type { Component, Plugin } from 'vue';
+
+  export interface MonitorSliderRuntimeConfig {
+    bizId?: number;
+    monitorUrl?: string;
+    paasHost?: string;
+  }
 
   export interface ILogField {
     field_alias?: string;

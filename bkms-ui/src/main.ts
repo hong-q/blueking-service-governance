@@ -50,7 +50,7 @@ import { useUserStore } from '~/stores/user';
 import App from './App.vue';
 import '~/fonts/iconcool';
 
-import '@blueking/monitor-log-table/index.css';
+import '@blueking/monitor-slider/index.css';
 import '@blueking/monitor-vue3-components/index.css';
 import '@blueking/tdesign-ui/vue3/index.css';
 
@@ -70,7 +70,7 @@ w.__BK_WEWEB_DATA__ = {
   host: '',
 };
 w.bk_paas_host = monitorHost;
-w.bk_monitor_url = monitorHost;
+w.bk_monitor_url = monitorHost || `${window.location.origin}/`;
 w.csrf_cookie_name = 'bkmonitor_csrftoken';
 w.source_app = 'log';
 
@@ -111,7 +111,7 @@ async function bootstrap() {
     i18nMessages,
     directives: monitorLogTableDirectives,
     setupPackageI18n,
-  } = await import('@blueking/monitor-log-table');
+  } = await import('@blueking/monitor-slider/log-table');
   let res: Parameters<ReturnType<typeof useUserStore>['setUserInfo']>[0] | undefined;
   if (isDesignerFrameLocation()) {
     const { isolateRequests } = await import('./pages/designer/preview/request-isolation');

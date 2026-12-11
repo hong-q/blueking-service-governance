@@ -45,12 +45,9 @@ importers:
       '@blueking/login-userinfo':
         specifier: ^0.0.21
         version: 0.0.21(vue@3.5.24(typescript@5.9.3))
-      '@blueking/monitor-log-table':
-        specifier: file:D:/bk_monitor/bkmonitor/webpack/monitor-log-table
-        version: file:../../../bk_monitor/bkmonitor/webpack/monitor-log-table(@blueking/tdesign-ui@0.0.7(vue@3.5.24(typescript@5.9.3)))(@vueuse/core@10.11.1(vue@3.5.24(typescript@5.9.3)))(bkui-vue@2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3)))(dayjs@1.11.19)(echarts@5.6.0)(lodash@4.18.1)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3)))(vue-i18n@11.1.12(vue@3.5.24(typescript@5.9.3)))(vue@3.5.24(typescript@5.9.3))
-      '@blueking/monitor-trace-slider':
-        specifier: file:D:/bk_monitor/bkmonitor/webpack/monitor-trace-slider
-        version: file:../../../bk_monitor/bkmonitor/webpack/monitor-trace-slider(@blueking/tdesign-ui@0.0.7(vue@3.5.24(typescript@5.9.3)))(@vueuse/core@10.11.1(vue@3.5.24(typescript@5.9.3)))(bkui-vue@2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3)))(dayjs@1.11.19)(echarts@5.6.0)(lodash@4.18.1)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3)))(vue-i18n@11.1.12(vue@3.5.24(typescript@5.9.3)))(vue-router@4.6.3(vue@3.5.24(typescript@5.9.3)))(vue@3.5.24(typescript@5.9.3))
+      '@blueking/monitor-slider':
+        specifier: file:D:/bk_monitor/bkmonitor/webpack/monitor-slider
+        version: file:../../../bk_monitor/bkmonitor/webpack/monitor-slider(@blueking/tdesign-ui@0.0.7(vue@3.5.24(typescript@5.9.3)))(@prometheus-io/lezer-promql@0.305.0(@lezer/highlight@1.2.3)(@lezer/lr@1.4.10))(@vueuse/core@10.11.1(vue@3.5.24(typescript@5.9.3)))(bkui-vue@2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3)))(dayjs@1.11.19)(echarts@5.6.0)(lodash@4.18.1)(monaco-editor@0.52.2)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3)))(vue-i18n@11.1.12(vue@3.5.24(typescript@5.9.3)))(vue-router@4.6.3(vue@3.5.24(typescript@5.9.3)))(vue@3.5.24(typescript@5.9.3))
       '@blueking/monitor-vue3-components':
         specifier: 1.0.7-beta.1
         version: 1.0.7-beta.1(@blueking/bkui-library@0.0.0-beta.6)(@lezer/highlight@1.2.3)(@lezer/lr@1.4.10)(highlight.js@11.5.0)(typescript@5.9.3)
@@ -596,28 +593,17 @@ packages:
     peerDependencies:
       vue: ^3
 
-  '@blueking/monitor-log-table@file:../../../bk_monitor/bkmonitor/webpack/monitor-log-table':
-    resolution: {directory: ../../../bk_monitor/bkmonitor/webpack/monitor-log-table, type: directory}
+  '@blueking/monitor-slider@file:../../../bk_monitor/bkmonitor/webpack/monitor-slider':
+    resolution: {directory: ../../../bk_monitor/bkmonitor/webpack/monitor-slider, type: directory}
     peerDependencies:
       '@blueking/tdesign-ui': ^0.0.7
+      '@prometheus-io/lezer-promql': ^0.305.0
       '@vueuse/core': ^10.9.0
       bkui-vue: ^2.0.0
       dayjs: ^1.11.0
       echarts: ^5.6.0
       lodash: 4.18.1
-      pinia: ^2.1.0
-      vue: ^3.5.0
-      vue-i18n: ^9.14.0
-
-  '@blueking/monitor-trace-slider@file:../../../bk_monitor/bkmonitor/webpack/monitor-trace-slider':
-    resolution: {directory: ../../../bk_monitor/bkmonitor/webpack/monitor-trace-slider, type: directory}
-    peerDependencies:
-      '@blueking/tdesign-ui': ^0.0.7
-      '@vueuse/core': ^10.9.0
-      bkui-vue: ^2.0.0
-      dayjs: ^1.11.0
-      echarts: ^5.6.0
-      lodash: 4.18.1
+      monaco-editor: ^0.44.0
       pinia: ^2.1.0
       vue: ^3.5.0
       vue-i18n: ^9.14.0
@@ -6274,26 +6260,16 @@ snapshots:
       tippy.js: 6.3.7
       vue: 3.5.24(typescript@5.9.3)
 
-  '@blueking/monitor-log-table@file:../../../bk_monitor/bkmonitor/webpack/monitor-log-table(@blueking/tdesign-ui@0.0.7(vue@3.5.24(typescript@5.9.3)))(@vueuse/core@10.11.1(vue@3.5.24(typescript@5.9.3)))(bkui-vue@2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3)))(dayjs@1.11.19)(echarts@5.6.0)(lodash@4.18.1)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3)))(vue-i18n@11.1.12(vue@3.5.24(typescript@5.9.3)))(vue@3.5.24(typescript@5.9.3))':
+  '@blueking/monitor-slider@file:../../../bk_monitor/bkmonitor/webpack/monitor-slider(@blueking/tdesign-ui@0.0.7(vue@3.5.24(typescript@5.9.3)))(@prometheus-io/lezer-promql@0.305.0(@lezer/highlight@1.2.3)(@lezer/lr@1.4.10))(@vueuse/core@10.11.1(vue@3.5.24(typescript@5.9.3)))(bkui-vue@2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3)))(dayjs@1.11.19)(echarts@5.6.0)(lodash@4.18.1)(monaco-editor@0.52.2)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3)))(vue-i18n@11.1.12(vue@3.5.24(typescript@5.9.3)))(vue-router@4.6.3(vue@3.5.24(typescript@5.9.3)))(vue@3.5.24(typescript@5.9.3))':
     dependencies:
       '@blueking/tdesign-ui': 0.0.7(vue@3.5.24(typescript@5.9.3))
+      '@prometheus-io/lezer-promql': 0.305.0(@lezer/highlight@1.2.3)(@lezer/lr@1.4.10)
       '@vueuse/core': 10.11.1(vue@3.5.24(typescript@5.9.3))
       bkui-vue: 2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3))
       dayjs: 1.11.19
       echarts: 5.6.0
       lodash: 4.18.1
-      pinia: 3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3))
-      vue: 3.5.24(typescript@5.9.3)
-      vue-i18n: 11.1.12(vue@3.5.24(typescript@5.9.3))
-
-  '@blueking/monitor-trace-slider@file:../../../bk_monitor/bkmonitor/webpack/monitor-trace-slider(@blueking/tdesign-ui@0.0.7(vue@3.5.24(typescript@5.9.3)))(@vueuse/core@10.11.1(vue@3.5.24(typescript@5.9.3)))(bkui-vue@2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3)))(dayjs@1.11.19)(echarts@5.6.0)(lodash@4.18.1)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3)))(vue-i18n@11.1.12(vue@3.5.24(typescript@5.9.3)))(vue-router@4.6.3(vue@3.5.24(typescript@5.9.3)))(vue@3.5.24(typescript@5.9.3))':
-    dependencies:
-      '@blueking/tdesign-ui': 0.0.7(vue@3.5.24(typescript@5.9.3))
-      '@vueuse/core': 10.11.1(vue@3.5.24(typescript@5.9.3))
-      bkui-vue: 2.0.2-beta.97(patch_hash=b165870874f975551a37633cbc84b9833534be388dc4726262457780023dc64b)(highlight.js@11.5.0)(vue@3.5.24(typescript@5.9.3))
-      dayjs: 1.11.19
-      echarts: 5.6.0
-      lodash: 4.18.1
+      monaco-editor: 0.52.2
       pinia: 3.0.4(typescript@5.9.3)(vue@3.5.24(typescript@5.9.3))
       vue: 3.5.24(typescript@5.9.3)
       vue-i18n: 11.1.12(vue@3.5.24(typescript@5.9.3))

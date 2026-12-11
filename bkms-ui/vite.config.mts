@@ -144,6 +144,8 @@ export default ({ mode }: { mode: string }) => {
 
     optimizeDeps: {
       include: [
+        // monitor-slider 使用 lodash 具名导入；预构建后开发态才能拿到 debounce 等导出。
+        'lodash',
         'monaco-editor/esm/vs/editor/editor.worker',
         'monaco-editor/esm/vs/language/json/json.worker',
         'monaco-editor/esm/vs/language/css/css.worker',
@@ -160,7 +162,7 @@ export default ({ mode }: { mode: string }) => {
       sourcemap: isDev,
       rollupOptions: {
         // trace 侧滑是本地联调入口，生产构建不打包该包及其样式
-        external: isDev ? [] : ['@blueking/monitor-trace-slider', '@blueking/monitor-trace-slider/index.css'],
+        external: isDev ? [] : ['@blueking/monitor-slider/trace-slider', '@blueking/monitor-slider/index.css'],
       },
     },
 

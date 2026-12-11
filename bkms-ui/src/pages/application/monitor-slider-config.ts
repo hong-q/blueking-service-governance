@@ -16,7 +16,13 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { defineAsyncComponent, ref } from 'vue';
+import { computed, defineAsyncComponent, ref } from 'vue';
+
+interface MonitorSliderRuntimeConfig {
+  bizId?: number;
+  monitorUrl?: string;
+  paasHost?: string;
+}
 
 interface MonitorRuntimeWindow extends Window {
   __BK_WEWEB_DATA__?: Record<string, unknown>;
@@ -39,8 +45,8 @@ interface MonitorRuntimeWindow extends Window {
 
 const monitorTestBizId = 2;
 const traceTestAppName = 'bkop';
-const traceTestTraceId = '964f3ff5d3500f52b6112bd7b3517e58';
-const spanTestId = 'bf5ca0943c4af281';
+const traceTestTraceId = '9928adf0c4e0915042e477111abf51f5';
+const spanTestId = '4f2e4e6bf5e37f20';
 
 const monitorWindow = window as MonitorRuntimeWindow;
 
@@ -50,8 +56,9 @@ const getRuntimeValue = (value: string | undefined, fallback: string) => {
 };
 
 // trace-slider 会把 bk_monitor_url 直接与 hash 拼接；补齐监控平台入口所需的业务查询参数。
+// 最新包用 window.bk_monitor_url 是否有值区分消费方环境，空地址时回退到当前站点，保证主机/容器 Tab 仍按消费方逻辑取数。
 const buildMonitorUrl = (monitorHost: string, bkBizId: number) => {
-  if (!monitorHost) return '';
+  if (!monitorHost) return `${window.location.origin}/?bizId=${bkBizId}`;
   try {
     const url = new URL(monitorHost);
     url.hash = '';
@@ -61,6 +68,15 @@ const buildMonitorUrl = (monitorHost: string, bkBizId: number) => {
     const separator = monitorHost.includes('?') ? '&' : '?';
     return `${monitorHost}${separator}bizId=${bkBizId}`;
   }
+};
+
+const createMonitorSliderRuntimeConfig = (bkBizId: number): MonitorSliderRuntimeConfig => {
+  const monitorHost = getRuntimeValue(import.meta.env.BK_MONITOR, '');
+  return {
+    bizId: bkBizId,
+    monitorUrl: buildMonitorUrl(monitorHost, bkBizId),
+    paasHost: monitorHost,
+  };
 };
 
 const configureMonitorRuntime = (
@@ -107,12 +123,12 @@ const configureTraceRuntime = (bkBizId: number) => {
 
 // 侧滑组件按需加载，避免未打开侧滑时执行包内初始化。
 const LogTableSlider = defineAsyncComponent(() =>
-  import('@blueking/monitor-log-table').then(mod => mod.LogTableSlider),
+  import('@blueking/monitor-slider/log-table').then(mod => mod.LogTableSlider),
 );
 
 const loadTraceSliderModule = async () => {
-  await import('@blueking/monitor-trace-slider/index.css');
-  const mod = await import('@blueking/monitor-trace-slider');
+  await import('@blueking/monitor-slider/index.css');
+  const mod = await import('@blueking/monitor-slider/trace-slider');
   mod.setApmEbpfEnabled(true);
   mod.setApmProfilingEnabled(true);
   mod.setMonitorUrl(monitorWindow.bk_monitor_url || '');
@@ -130,7 +146,7 @@ const SpanSlider = defineAsyncComponent(async () => {
   return mod.SpanSlider;
 });
 
-// @blueking/monitor-log-table 测试：新版组件直接请求 panel_detail。
+// @blueking/monitor-slider/log-table 测试：新版组件直接请求 panel_detail。
 const logTablePanelDetailParams = {
   bk_biz_id: monitorTestBizId,
   incident_id: 500898,
@@ -150,7 +166,7 @@ const logTablePanelDetailParams = {
   sort_list: [],
 };
 
-// @blueking/monitor-trace-slider 测试：替换为有 APM 数据的应用名、ID 和业务 ID。
+// @blueking/monitor-slider/trace-slider 测试：替换为有 APM 数据的应用名、ID 和业务 ID。
 const spanTestDetails = {
   appName: traceTestAppName,
   spanId: spanTestId,
@@ -161,18 +177,23 @@ export const useMonitorSliders = () => {
   const isLogTableShow = ref(false);
   const isTraceSliderShow = ref(false);
   const isSpanDetailsShow = ref(false);
+  const monitorSliderRuntimeBizId = ref(monitorTestBizId);
+  const monitorSliderRuntimeConfig = computed(() => createMonitorSliderRuntimeConfig(monitorSliderRuntimeBizId.value));
 
   const openLogTableTest = () => {
+    monitorSliderRuntimeBizId.value = logTablePanelDetailParams.bk_biz_id;
     configureMonitorRuntime('log', logTablePanelDetailParams.bk_biz_id);
     isLogTableShow.value = true;
   };
 
   const openTraceSliderTest = () => {
+    monitorSliderRuntimeBizId.value = monitorTestBizId;
     configureTraceRuntime(monitorTestBizId);
     isTraceSliderShow.value = true;
   };
 
   const openSpanDetailsTest = () => {
+    monitorSliderRuntimeBizId.value = monitorTestBizId;
     configureTraceRuntime(monitorTestBizId);
     isSpanDetailsShow.value = true;
   };
@@ -184,6 +205,7 @@ export const useMonitorSliders = () => {
     isTraceSliderShow,
     LogTableSlider,
     logTablePanelDetailParams,
+    monitorSliderRuntimeConfig,
     openLogTableTest,
     openSpanDetailsTest,
     openTraceSliderTest,

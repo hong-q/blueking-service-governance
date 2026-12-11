@@ -2,7 +2,7 @@
 
 ## 1. 概述
 
-`@blueking/monitor-trace-slider` 为 Vue 3 应用提供两类监控侧滑：
+`@blueking/monitor-slider/trace-slider` 为 Vue 3 应用提供两类监控侧滑：
 
 - `TraceSlider`：根据应用名、业务 ID 和 Trace ID 打开 Trace 详情侧滑；
 - `SpanSlider`：根据应用名、业务 ID 和 Span ID 打开独立 Span 详情侧滑。
@@ -22,7 +22,7 @@ Trace 包内部已内联 `monitor-api`、`monitor-common`、`monitor-static`、`
 
 ```json
 {
-  "@blueking/monitor-trace-slider": "file:D:/bk_monitor/bkmonitor/webpack/monitor-trace-slider"
+  "@blueking/monitor-slider": "file:D:/bk_monitor/bkmonitor/webpack/monitor-slider"
 }
 ```
 
@@ -35,15 +35,15 @@ pnpm install --offline --ignore-scripts
 如修改了 `D:/bk_monitor/bkmonitor/webpack/src/trace` 源码，需要先在监控 webpack 工作区重建：
 
 ```bash
-pnpm --dir D:/bk_monitor/bkmonitor/webpack run build:trace-slider
+pnpm --dir D:/bk_monitor/bkmonitor/webpack run build:monitor-slider
 pnpm install --offline --ignore-scripts
 ```
 
 安装目录应与源产物目录一致：
 
 ```text
-D:/bk_monitor/bkmonitor/webpack/monitor-trace-slider
-bkms-ui/node_modules/@blueking/monitor-trace-slider
+D:/bk_monitor/bkmonitor/webpack/monitor-slider
+bkms-ui/node_modules/@blueking/monitor-slider
 ```
 
 ## 3. 运行时全局变量
@@ -130,8 +130,8 @@ window.bk_monitor_url = buildMonitorUrl(import.meta.env.BK_MONITOR, bkBizId);
 import { defineAsyncComponent } from 'vue';
 
 const loadTraceSliderModule = async () => {
-  await import('@blueking/monitor-trace-slider/index.css');
-  const mod = await import('@blueking/monitor-trace-slider');
+  await import('@blueking/monitor-slider/index.css');
+  const mod = await import('@blueking/monitor-slider/trace-slider');
   mod.setApmEbpfEnabled(true);
   mod.setApmProfilingEnabled(true);
   return mod;
@@ -159,17 +159,18 @@ const SpanSlider = defineAsyncComponent(async () => {
 
 `TraceSlider` 的主要参数：
 
-| Prop | 类型 | 说明 |
-| --- | --- | --- |
-| `isShow` | `boolean` | 是否展示侧滑，必传 |
-| `appName` | `string` | APM 应用名 |
-| `bizId` | `number \| string` | 业务 ID |
-| `traceId` | `string` | Trace ID |
+| Prop            | 类型               | 说明               |
+| --------------- | ------------------ | ------------------ |
+| `isShow`        | `boolean`          | 是否展示侧滑，必传 |
+| `appName`       | `string`           | APM 应用名         |
+| `bizId`         | `number \| string` | 业务 ID            |
+| `traceId`       | `string`           | Trace ID           |
+| `runtimeConfig` | `object`           | 业务 ID、监控平台地址和登录跳转地址 |
 
 事件：
 
-| Event | 说明 |
-| --- | --- |
+| Event         | 说明               |
+| ------------- | ------------------ |
 | `sliderClose` | 用户关闭侧滑时触发 |
 
 ### 5.2 当前项目接入方式
@@ -179,7 +180,7 @@ const SpanSlider = defineAsyncComponent(async () => {
 ```ts
 const traceTestBizId = 2;
 const traceTestAppName = 'bkop';
-const traceTestTraceId = '964f3ff5d3500f52b6112bd7b3517e58';
+const traceTestTraceId = '9928adf0c4e0915042e477111abf51f5';
 
 const openTraceSliderTest = () => {
   configureTraceRuntime(traceTestBizId);
@@ -195,6 +196,7 @@ const openTraceSliderTest = () => {
   :app-name="traceTestAppName"
   :biz-id="traceTestBizId"
   :is-show="isTraceSliderShow"
+  :runtime-config="monitorSliderRuntimeConfig"
   :trace-id="traceTestTraceId"
   @slider-close="isTraceSliderShow = false"
 />
@@ -218,16 +220,17 @@ const openTraceSliderTest = () => {
 
 ### 6.2 参数
 
-| Prop | 类型 | 说明 |
-| --- | --- | --- |
-| `isShow` | `boolean` | 是否展示侧滑，必传 |
-| `appName` | `string` | APM 应用名 |
-| `spanId` | `string` | Span ID |
+| Prop            | 类型      | 说明               |
+| --------------- | --------- | ------------------ |
+| `isShow`        | `boolean` | 是否展示侧滑，必传 |
+| `appName`       | `string`  | APM 应用名         |
+| `spanId`        | `string`  | Span ID            |
+| `runtimeConfig` | `object`  | 业务 ID、监控平台地址和登录跳转地址 |
 
 事件：
 
-| Event | 说明 |
-| --- | --- |
+| Event         | 说明               |
+| ------------- | ------------------ |
 | `sliderClose` | 用户关闭侧滑时触发 |
 
 ### 6.3 当前项目接入方式
@@ -237,7 +240,7 @@ const openTraceSliderTest = () => {
 ```ts
 const spanTestDetails = {
   appName: 'bkop',
-  spanId: 'bf5ca0943c4af281',
+  spanId: '4f2e4e6bf5e37f20',
 };
 
 const openSpanDetailsTest = () => {
@@ -253,6 +256,7 @@ const openSpanDetailsTest = () => {
   v-if="isMonitorSliderTestEnabled && isSpanDetailsShow"
   :app-name="spanTestDetails.appName"
   :is-show="isSpanDetailsShow"
+  :runtime-config="monitorSliderRuntimeConfig"
   :span-id="spanTestDetails.spanId"
   @slider-close="isSpanDetailsShow = false"
 />
@@ -268,6 +272,7 @@ const openSpanDetailsTest = () => {
 - 保留已有注入值，不用自动提取结果覆盖已有值；
 - 主机、K8s、Trace、配置、策略和告警等跳转使用 `window.bk_monitor_url`；
 - 日志相关跳转使用 `window.bk_log_search_url`。
+- 最新包仅在 `window.bk_monitor_url` 有值时启用消费方的主机/容器取数逻辑；本项目通过 `runtimeConfig.monitorUrl` 和 `setMonitorUrl` 写入该地址。`BK_MONITOR` 为空时回退到当前站点地址，避免主机/容器 Tab 按监控主站逻辑查询。
 
 ## 7. 功能开关
 
@@ -276,7 +281,7 @@ const openSpanDetailsTest = () => {
 通过包导出的函数配置：
 
 ```ts
-import { setApmEbpfEnabled } from '@blueking/monitor-trace-slider';
+import { setApmEbpfEnabled } from '@blueking/monitor-slider/trace-slider';
 
 setApmEbpfEnabled(true);
 ```
@@ -294,7 +299,7 @@ mod.setApmEbpfEnabled(true);
 通过包导出的函数配置：
 
 ```ts
-import { setApmProfilingEnabled } from '@blueking/monitor-trace-slider';
+import { setApmProfilingEnabled } from '@blueking/monitor-slider/trace-slider';
 
 setApmProfilingEnabled(true);
 ```
@@ -345,13 +350,13 @@ Cookie 和 CSRF 信息应从已登录监控平台的浏览器请求中获取，�
 
 Trace/Span 常见请求前缀：
 
-| 前缀 | 用途 |
-| --- | --- |
-| `/apm` | APM、Trace、Span 相关查询 |
-| `/rest` | 监控 REST 接口、Span 详情等接口 |
-| `/api` | 监控通用 API |
-| `/apm_log_forward` | Trace 内日志和日志字段查询 |
-| `/query-api` | 查询和图表相关接口 |
+| 前缀               | 用途                            |
+| ------------------ | ------------------------------- |
+| `/apm`             | APM、Trace、Span 相关查询       |
+| `/rest`            | 监控 REST 接口、Span 详情等接口 |
+| `/api`             | 监控通用 API                    |
+| `/apm_log_forward` | Trace 内日志和日志字段查询      |
+| `/query-api`       | 查询和图表相关接口              |
 
 ## 9. 当前项目测试入口
 
@@ -450,11 +455,11 @@ setApmProfilingEnabled(true);
 
 ### 10.7 包加载时报 `@blueking/monitor-trace-log`、`axios` 或 `vuedraggable` 错误
 
-不要在 `bkms-ui` 中单独安装这些传递依赖。应重新构建并同步最新的 `monitor-trace-slider` 包：
+不要在 `bkms-ui` 中单独安装这些传递依赖。应重新构建并同步最新的 `monitor-slider` 包：
 
 ```bash
-pnpm --dir D:/bk_monitor/bkmonitor/webpack run build:trace-slider
+pnpm --dir D:/bk_monitor/bkmonitor/webpack run build:monitor-slider
 pnpm install --offline --ignore-scripts
 ```
 
-然后确认 `node_modules/@blueking/monitor-trace-slider` 与本地 `monitor-trace-slider` 产物一致。
+然后确认 `node_modules/@blueking/monitor-slider` 与本地 `monitor-slider` 产物一致。

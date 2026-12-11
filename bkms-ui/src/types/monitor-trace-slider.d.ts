@@ -16,8 +16,14 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-declare module '@blueking/monitor-trace-slider' {
+declare module '@blueking/monitor-slider/trace-slider' {
   import type { Component, Plugin } from 'vue';
+
+  export interface MonitorSliderRuntimeConfig {
+    bizId?: number;
+    monitorUrl?: string;
+    paasHost?: string;
+  }
 
   export const NESTED_SPAN_DETAILS_SLIDER_WIDTH: string;
   export const NESTED_SPAN_DETAILS_Z_INDEX_GAP: number;

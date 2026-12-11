@@ -2,7 +2,7 @@
 
 ## 1. 概述
 
-`@blueking/monitor-log-table` 是蓝鲸监控日志表格侧滑组件，当前项目通过 `LogTableSlider` 展示故障分析任务关联的日志。
+`@blueking/monitor-slider/log-table` 是蓝鲸监控日志表格侧滑组件，当前项目通过 `LogTableSlider` 展示故障分析任务关联的日志。
 
 组件内部负责：
 
@@ -28,7 +28,7 @@
 
 ```json
 {
-  "@blueking/monitor-log-table": "file:D:/bk_monitor/bkmonitor/webpack/monitor-log-table"
+  "@blueking/monitor-slider": "file:D:/bk_monitor/bkmonitor/webpack/monitor-slider"
 }
 ```
 
@@ -42,7 +42,7 @@ pnpm install --offline --ignore-scripts
 
 ## 3. 初始化运行时全局变量
 
-监控包在模块加载时创建请求实例并固化 `baseURL`，所以必须在动态 `import('@blueking/monitor-log-table')` 之前设置全局变量。
+监控包在模块加载时创建请求实例并固化 `baseURL`，所以必须在动态 `import('@blueking/monitor-slider/log-table')` 之前设置全局变量。
 
 本项目使用 `configureMonitorRuntime` 统一配置：
 
@@ -100,7 +100,7 @@ configureMonitorRuntime('log', 2);
 import { defineAsyncComponent } from 'vue';
 
 const LogTableSlider = defineAsyncComponent(() =>
-  import('@blueking/monitor-log-table').then(mod => mod.LogTableSlider),
+  import('@blueking/monitor-slider/log-table').then(mod => mod.LogTableSlider),
 );
 ```
 
@@ -153,6 +153,7 @@ Vue 模板中的最小接入方式：
   v-if="isLogTableShow"
   :is-show="isLogTableShow"
   :panel-detail-params="logTablePanelDetailParams"
+  :runtime-config="monitorSliderRuntimeConfig"
   title="日志详情"
   @close="isLogTableShow = false"
 />

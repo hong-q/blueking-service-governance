@@ -334,6 +334,7 @@
       v-if="isLogTableShow"
       :is-show="isLogTableShow"
       :panel-detail-params="logTablePanelDetailParams"
+      :runtime-config="monitorSliderRuntimeConfig"
       title="日志详情（测试）"
       @close="isLogTableShow = false"
     />
@@ -342,6 +343,7 @@
       :app-name="traceTestAppName"
       :biz-id="traceTestBizId"
       :is-show="isTraceSliderShow"
+      :runtime-config="monitorSliderRuntimeConfig"
       :trace-id="traceTestTraceId"
       @slider-close="isTraceSliderShow = false"
     />
@@ -349,6 +351,7 @@
       v-if="isMonitorSliderTestEnabled && isSpanDetailsShow"
       :app-name="spanTestDetails.appName"
       :is-show="isSpanDetailsShow"
+      :runtime-config="monitorSliderRuntimeConfig"
       :span-id="spanTestDetails.spanId"
       @slider-close="isSpanDetailsShow = false"
     />
@@ -446,6 +449,7 @@
     isTraceSliderShow,
     LogTableSlider,
     logTablePanelDetailParams,
+    monitorSliderRuntimeConfig,
     openLogTableTest,
     openSpanDetailsTest,
     openTraceSliderTest,
