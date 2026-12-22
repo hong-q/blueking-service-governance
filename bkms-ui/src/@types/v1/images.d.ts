@@ -9,6 +9,10 @@ export interface ListDeployableImageTagsRequest {
    */
   appID: string;
   /**
+   * 按构建配置 ID 筛选
+   */
+  buildConfigID?: string;
+  /**
    * 环境名称
    */
   envName: string;
@@ -31,6 +35,10 @@ export interface ListAppImagesRequest {
    * 应用 ID
    */
   appID: string;
+  /**
+   * 按构建配置 ID 筛选
+   */
+  buildConfigID?: string;
   /**
    * 搜索关键字
    */
@@ -454,7 +462,22 @@ export interface ImageTagDeployRecordOutputObj {
   status?: string;
 }
 
+export interface AppImageBuildConfigOutputObj {
+  /**
+   * 构建配置 ID
+   */
+  id?: string;
+  /**
+   * 构建配置名称
+   */
+  name?: string;
+}
+
 export interface PaginatedAppImagesOutputObjs {
+  /**
+   * 应用全部镜像已关联的构建配置（含已删除配置），不受搜索、筛选和分页影响
+   */
+  buildConfigs?: AppImageBuildConfigOutputObj[];
   count?: string;
   /**
    * 应用可用的所有生产类型环境的名称列表（含继承生产类型的特性环境）
@@ -471,6 +494,14 @@ export interface PaginatedAppImagesOutputObjs {
 }
 
 export interface AppImageOutputObj {
+  /**
+   * 产出该镜像的构建配置 ID；非平台构建或无法关联时为空
+   */
+  buildConfigID?: string;
+  /**
+   * 产出该镜像的构建配置名称；非平台构建或无法关联时为空
+   */
+  buildConfigName?: string;
   /**
    * 镜像构建时间
    */
@@ -567,6 +598,14 @@ export interface PaginatedDeployableImageTagOutputObjs {
 }
 
 export interface DeployableImageTagOutputObj {
+  /**
+   * 产出该镜像的构建配置 ID；非平台构建或无法关联时为空
+   */
+  buildConfigID?: string;
+  /**
+   * 产出该镜像的构建配置名称；非平台构建或无法关联时为空
+   */
+  buildConfigName?: string;
   /**
    * 镜像构建时间
    */

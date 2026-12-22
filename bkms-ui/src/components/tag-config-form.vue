@@ -32,7 +32,7 @@
       v-if="enabled"
       class="mt-[8px] p-[16px] bkms-bg-page rounded-bkms-base"
     >
-      <div class="flex">
+      <div>
         <div class="w-[90px] text-align-right pr-[22px] text-[14px] bkms-text-body">
           {{ $t('版本规则') }}
           <span class="text-bkms-danger-2">*</span>

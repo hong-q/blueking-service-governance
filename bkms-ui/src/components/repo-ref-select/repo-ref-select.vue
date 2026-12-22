@@ -80,6 +80,7 @@
   import { Button, Input, Select } from 'bkui-vue';
   import { debounce } from 'lodash-es';
   import { useI18n } from 'vue-i18n';
+  import { useNestedPopoverSelectBlur } from '~/composables/use-nested-popover-select-blur';
 
   import { type RepoRefGroupId, useRepoRefSelect } from './use-repo-ref-select';
 
@@ -157,12 +158,25 @@
     return Boolean(document.querySelector(`.${popoverExtCls}`)?.contains(target));
   }
 
-  /** 嵌套 Popover 场景：点击外部时收起下拉 */
+  /** 嵌套 Popover：收起下拉并让 Select 失焦；手动输入模式无下拉 */
+  function dismiss() {
+    if (useManualInput.value) return;
+    hidePopover();
+    selectRef.value?.handleBlur?.();
+  }
+
+  /** 嵌套 Popover 场景：点击外部时收起下拉并失焦 */
   function dismissIfOutside(target: Node | null) {
     if (!containsTarget(target)) {
-      hidePopover();
+      dismiss();
     }
   }
+
+  // 外层 Popover 会吞掉 clickoutside，改由公共 hook 在 mousedown 时处理弹层内失焦
+  useNestedPopoverSelectBlur({
+    containsTarget,
+    dismiss,
+  });
 
   /** 非空分支值确认后通知父级拉取推荐 Tag */
   function emitBranchCommit(value: string) {

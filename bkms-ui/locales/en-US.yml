@@ -493,6 +493,8 @@ Helm chart 配置: Helm Chart Configuration
 制品管理: Artifacts
 部署管理: Deployments
 搜索构建号、源材料、触发人: Search for build number, source material, trigger person
+搜索构建配置、制品、触发人: Search for build config, artifact, trigger person
+搜索制品、触发人: Search for artifact, trigger person
 确认离开当前页: Confirm to leave the current page
 离开将会导致未保存信息丢失: Leaving will result in the loss of unsaved information
 离开: Leave
@@ -1431,6 +1433,7 @@ Agones 应用不支持该功能: Agones App does not support this feature
 未获取到北极星信息，无法调整权重: No Polaris information found, unable to adjust weight
 生产类型环境仅支持部署已晋级的 Tag: Production-type environments only support deploying promoted Tags
 暂无可用镜像: No available images
+当前筛选条件下暂无可用镜像: No available images under the current filter condition
 '确定卸载组件 {name} ？': 'Confirm uninstall component {name}?'
 暂无组件: No components
 必选组件: Required components
@@ -3370,3 +3373,77 @@ BSCP: BSCP
 "阻断环境 ({0})": "Blocked environments ({0})"
 "警告环境 ({0})": "Environments with warnings ({0})"
 "{0} 个环境存在未定义环境变量，部署后将被渲染为空值": "{0} environments have undefined variables that will be rendered as empty values after deployment"
+'同一应用共用同一个代码库，修改后将同步更新当前应用的全部 {count} 份构建配置。': 'All build configs of this application share the same code repository. Changes will be synced to all {count} build configs of the current application.'
+'当前应用共有 {count} 份构建配置。切换为「流水线」后仅支持单份配置，保存后原有构建配置将被替换为该流水线配置。': 'This application currently has {count} build configs. After switching to "Pipeline", only a single config is supported. Saving will replace the existing build configs with this pipeline config.'
+'切换后当前应用的 {count} 份构建配置将被清理，仅保留单份流水线配置。': 'After switching, the {count} build configs of the current application will be cleared, and only a single pipeline config will remain.'
+'删除「{0}」后不能再用它执行构建，已有构建记录和制品保留。': 'After "{0}" is deleted, it can no longer be used to run builds. Existing build records and artifacts will be kept.'
+'已将「{0}」设为默认配置': '"{0}" has been set as the default config'
+'已有同名配置「{0}」，请换一个名称': 'A config named "{0}" already exists. Please use another name'
+未关联配置: No linked config
+查看全部: View all
+'请选择构建配置': 'Select a build config'
+构建来源: Build Source
+前往构建管理: Go to Builds
+暂未配置构建配置: No build config yet
+前往新建: Create one
+前往设置: Set it up
+'共 {count} 份配置': '{count} configs'
+当前配置: Current Config
+仓库 Dockerfile: Repository Dockerfile
+保存失败: Save failed
+克隆构建配置: Clone build config
+'切换后当前应用的 {count} 份构建配置将被清理，仅保留单份镜像仓库配置。': 'After switching, the {count} build configs of the current application will be cleared, and only a single image registry config will remain.'
+删除失败: Delete failed
+只有源码仓库来源支持多份构建配置: Only source code repository sources support multiple build configs
+'如 gpu-onnx、triton 探索，执行构建时按名称选择': 'e.g. gpu-onnx, triton exploration; selected by name when running a build'
+已是默认配置: Already the default config
+已有同名配置，请换一个名称: A config with the same name already exists. Please use another name
+'当前应用共有 {count} 份构建配置。切换为「镜像仓库」后仅支持单份配置，保存后原有构建配置将被替换为该镜像仓库配置。': 'This application currently has {count} build configs. After switching to "Image Registry", only a single config is supported. Saving will replace the existing build configs with this image registry config.'
+执行构建或从源码部署时默认选中此配置: This config is selected by default when running a build or deploying from source
+新增构建配置: Add build config
+新建构建配置: Create build config
+新建配置: Create config
+构建来源已保存: Build source saved
+构建记录: Build Records
+流水线来源仅支持单份构建配置: Pipeline sources only support a single build config
+镜像仓库来源仅支持单份构建配置: Image registry sources only support a single build config
+'确认切换构建来源为「流水线」？': 'Switch the build source to "Pipeline"?'
+'确认切换构建来源为「镜像仓库」？': 'Switch the build source to "Image Registry"?'
+确认删除该构建配置？: Delete this build config?
+编辑构建来源: Edit build source
+设为默认后，执行构建和从源码部署会默认选中这份配置。: After setting as default, this config is selected by default when running a build or deploying from source.
+设置构建来源: Set build source
+请先在构建来源中选择代码库: Select a code repository in the build source first
+请先填写镜像仓库: Enter the image registry first
+请先选择代码库: Select a code repository first
+还没有构建配置，新建后即可执行构建: No build config yet. Create one to run builds
+还没有构建配置，请先在「构建配置」中新建: No build config yet. Create one in Build Config first
+还没有流水线构建配置，请先设置构建来源: No pipeline build config yet. Set the build source first
+还没有镜像仓库构建配置，请先设置构建来源: No image registry build config yet. Set the build source first
+配置名称: Config name
+配置名称不能为空: Config name cannot be empty
+配置已保存: Config saved
+配置已创建: Config created
+默认配置不能删除，请先把其他配置设为默认: The default config cannot be deleted. Set another config as default first
+'正在校验默认分支…': 'Checking default branches…'
+'获取分支列表失败，请重试。': 'Failed to load branches. Please retry.'
+'该代码库暂无分支，请先创建分支或选择其他代码库。': 'This repository has no branches. Create a branch or choose another repository.'
+'请选择默认分支': 'Select a default branch'
+'下方 {count} 份配置的原默认分支在新代码库中不存在，请重新选择': 'The original default branches of the {count} configs below do not exist in the new repository. Please select new ones'
+'已为 {count} 份配置选择新默认分支，保存后生效': 'New default branches selected for {count} configs. They take effect after saving'
+'原默认分支': 'Original default branch'
+'新默认分支': 'New default branch'
+'批量设置': 'Batch set'
+'批量设置新默认分支': 'Batch set new default branch'
+'不存在': 'Not found'
+'当前构建配置的默认分支在新代码库中可用，将保留原设置。': 'The default branch of the current build config is available in the new repository and will be kept.'
+'{count} 份构建配置的默认分支在新代码库中均可用，将保留原设置。': 'The default branches of all {count} build configs are available in the new repository and will be kept.'
+'已为当前构建配置选择新默认分支，保存后生效': 'New default branch selected for the current build config. It takes effect after saving'
+'当前构建配置的原默认分支在新代码库中不存在，请重新选择': 'The original default branch of the current build config does not exist in the new repository. Please select a new one'
+'{names}将保留原分支；切换后请一并检查构建目录和 Dockerfile 路径。': '{names} will keep the original branch. After switching, also check the build directory and Dockerfile path.'
+'切换代码库后，请检查构建目录和 Dockerfile 路径。': 'After switching repositories, check the build directory and Dockerfile path.'
+'切换代码库后，请检查各构建配置的构建目录和 Dockerfile 路径。': 'After switching repositories, check the build directory and Dockerfile path of each build config.'
+'正在校验默认分支，请稍候': 'Checking default branches, please wait'
+'获取分支列表失败，请先重试': 'Failed to load branches. Please retry first'
+'该代码库暂无分支，请先创建分支或更换代码库': 'This repository has no branches. Create a branch or change the repository'
+'代码库已更新，但「{names}」的默认分支保存失败：{reason}': 'The repository was updated, but the default branch of "{names}" failed to save: {reason}'

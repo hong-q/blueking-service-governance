@@ -21,22 +21,13 @@ import { ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { type AppSpecResourcesOutput } from '~/@types/appspec_resources';
 import { type EnvOutputObj } from '~/@types/env';
-import { type DeployableImageTagOutputObj } from '~/@types/image';
 import { ApiServerService } from '~/api/modules/bkmsserver';
 import { useAppDetail } from '~/stores/app-detail';
 
 export const useTrpcDeployStore = defineStore('trpcDeploy', () => {
   const curEnvItem = ref<EnvOutputObj>();
-  const imageList = ref<DeployableImageTagOutputObj[]>([]);
   const appDetailStore = useAppDetail();
   const deploySpec = shallowRef<AppSpecResourcesOutput | null>();
-
-  /**
-   * 根据镜像 tag 获取完整的镜像信息
-   */
-  function getCurrentImage(currentImageTag: string) {
-    return imageList.value.find(item => item.tag === currentImageTag);
-  }
 
   function updateCurEnvItem(item?: EnvOutputObj) {
     curEnvItem.value = item;
@@ -53,9 +44,7 @@ export const useTrpcDeployStore = defineStore('trpcDeploy', () => {
 
   return {
     curEnvItem,
-    imageList,
     deploySpec,
-    getCurrentImage,
     updateCurEnvItem,
     getDeploySpec,
   };

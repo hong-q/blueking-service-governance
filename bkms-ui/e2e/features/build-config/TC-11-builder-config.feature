@@ -1,7 +1,7 @@
 @TC-11 @P0 @config-flow @stateful
 Feature: TC-11 tRPC 构建配置侧边栏
   作为运维人员
-  我需要在基本信息中查看、编辑并保存构建配置
+  我需要在基本信息中查看构建配置，并在构建管理中编辑和保存构建配置
   以验证构建配置侧边栏核心交互与保存链路
 
   Background:
@@ -12,10 +12,10 @@ Feature: TC-11 tRPC 构建配置侧边栏
     Given 我在 tRPC 应用的基本信息页
     Then 构建配置区域应可见
     And 截图 "01-builder-config-view"
-    When 我打开构建配置编辑侧栏
+    When 我打开构建来源编辑侧栏
     Then 编辑构建配置侧栏应可见
     And 截图 "02-builder-config-slider"
-    When 我在构建配置侧栏切换来源
+    When 我在构建来源侧栏切换来源
     Then 构建配置侧栏应展示当前来源表单
     And 截图 "03-builder-config-switched"
     When 我取消构建配置编辑

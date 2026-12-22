@@ -31,7 +31,7 @@ export type RepoRefHandle = {
 
 /**
  * 应用详情页内 RepoRefSelect 的通用 wiring：
- * workspaceId / repoAlias / ref / prepare / reset / 嵌套 Popover 点击收起。
+ * workspaceId / repoAlias / ref / prepare / reset。
  */
 export function useAppRepoRefSelect(getRepoAlias: () => string) {
   const spaceStore = useSpaceStore();
@@ -56,11 +56,6 @@ export function useAppRepoRefSelect(getRepoAlias: () => string) {
     branchSelectRef.value?.reset?.();
   }
 
-  /** 嵌套 Popover：点击内容区外部时收起分支下拉 */
-  function dismissBranchSelectOnOutsideMouseDown(e: MouseEvent) {
-    branchSelectRef.value?.dismissIfOutside?.(e.target as Node | null);
-  }
-
   /** v-if 挂载后再 prepare 的便捷封装 */
   async function prepareBranchAfterMount(preferred = '') {
     await nextTick();
@@ -74,6 +69,5 @@ export function useAppRepoRefSelect(getRepoAlias: () => string) {
     prepareBranch,
     prepareBranchAfterMount,
     resetBranchSelect,
-    dismissBranchSelectOnOutsideMouseDown,
   };
 }

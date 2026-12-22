@@ -28,8 +28,8 @@ type BuilderConfigSourceType = 'codeRepository' | 'imageRegistry' | 'pipeline';
 /**
  * 构建配置域 Page Object（基本信息页）。
  *
- * 覆盖：构建配置卡片查看态、编辑构建配置 Sideslider
- * （来源切换：代码仓库 / 镜像仓库 / 流水线）、必填校验与保存。
+ * Helm、Agones 在基本信息页查看和编辑构建配置；
+ * 其他应用在基本信息页只读展示，在构建管理的「构建配置」Tab 里分别编辑构建来源和构建配置。
  */
 export default class BuildConfigPage extends AppDetailBase {
   private builderConfigInvalidFieldLabel = '';
@@ -39,6 +39,8 @@ export default class BuildConfigPage extends AppDetailBase {
   private builderConfigOriginalDefaultBranch = '';
 
   private builderConfigOriginalImageRegistryName = '';
+
+  private builderSidesliderKind: 'config' | 'source' = 'config';
 
   private getBuilderConfigDefaultBranchInput() {
     return this.getBuilderConfigFormItem('默认分支').getByRole('textbox').first();
@@ -57,7 +59,8 @@ export default class BuildConfigPage extends AppDetailBase {
   }
 
   private getBuilderConfigSideslider() {
-    return this.page.locator('.bk-sideslider-wrapper, .bk-modal-wrapper').filter({ hasText: '编辑构建配置' }).first();
+    const title = this.builderSidesliderKind === 'source' ? '编辑构建来源' : '编辑构建配置';
+    return this.page.locator('.bk-sideslider-wrapper, .bk-modal-wrapper').filter({ hasText: title }).first();
   }
 
   private getBuilderConfigSourceButton(name: BuilderConfigSourceName) {
@@ -75,6 +78,10 @@ export default class BuildConfigPage extends AppDetailBase {
 
   private async getBuilderConfigSourceType(): Promise<BuilderConfigSourceType> {
     if (await this.getBuilderConfigSideslider().getByTestId('git-repository-form').isVisible()) {
+      return 'codeRepository';
+    }
+    // 构建配置侧栏只有构建选项，没有代码库字段
+    if (!this.isHelmLike() && (await this.getBuilderConfigFormItem('默认分支').isVisible())) {
       return 'codeRepository';
     }
     if (
@@ -136,7 +143,50 @@ export default class BuildConfigPage extends AppDetailBase {
   }
 
   private isBuilderSaveRequest(url: string, method: string, appID: string) {
-    return method === 'PUT' && new URL(url).pathname.endsWith(`/apps/${encodeURIComponent(appID)}/build-configs`);
+    if (method !== 'PUT') return false;
+    const appPath = `/apps/${encodeURIComponent(appID)}`;
+    const { pathname } = new URL(url);
+    const index = pathname.lastIndexOf(appPath);
+    return index >= 0 && /^\/(?:build-source|build-configs(?:\/[^/]+)?)$/.test(pathname.slice(index + appPath.length));
+  }
+
+  private isBuilderSourceSideslider() {
+    return this.builderSidesliderKind === 'source';
+  }
+
+  private isHelmLike() {
+    return this.config.appType === 'helm' || this.config.appType === 'agones';
+  }
+
+  private isOnBuildConfigsTab() {
+    const [path, query = ''] = new URL(this.page.url()).hash.split('?');
+    return path.endsWith('/build') && new URLSearchParams(query).get('activeTab') === 'configs';
+  }
+
+  private async openBuilderSideslider(kind: 'config' | 'source') {
+    this.builderSidesliderKind = kind;
+    this.builderConfigInvalidSubmitted = false;
+    this.builderConfigInvalidFieldLabel = '';
+    this.builderConfigOriginalDefaultBranch = '';
+    this.builderConfigOriginalImageRegistryName = '';
+    if (!this.isHelmLike() && !this.isOnBuildConfigsTab()) await this.gotoBuildConfigsTab();
+    const section = kind === 'source' ? this.getBuildSourceSection() : this.getBuildConfigSection();
+    await section.getByRole('button', { name: '编辑' }).first().click();
+    await this.waitForSideslider();
+    await this.expectBuilderConfigSidesliderVisible();
+  }
+
+  private async selectBuilderBranch(select: Locator, branch: string) {
+    if ((await select.locator('.bk-select-trigger input').inputValue()) === branch) return;
+    await select.click();
+    const popover = this.getVisibleSelectPopover();
+    await popover.locator('.bk-select-search-input').fill(branch);
+    await popover
+      .locator('.bk-select-option')
+      .filter({ has: this.page.getByText(branch, { exact: true }) })
+      .first()
+      .click();
+    await expect(select.locator('.bk-select-trigger input')).toHaveValue(branch);
   }
 
   /** 远程搜索完成后再点选，避免选项重绘与点击重叠。 */
@@ -157,6 +207,26 @@ export default class BuildConfigPage extends AppDetailBase {
     ]);
     await this.assertApiResponseOk(response, '搜索构建来源');
     await this.selectOption(name);
+  }
+
+  /** 保存后页面会重新拉取配置列表和构建来源，再刷新应用详情；等它完成后再继续操作，避免打开旧数据。 */
+  private trackBuilderRefresh() {
+    if (this.isHelmLike()) return async () => undefined;
+    // 应用详情在配置列表和构建来源都返回后才刷新，等到它即可确认页面已拿到新数据
+    const refreshed = Promise.all(
+      ['/build-configs', ''].map(endpoint => {
+        const pattern = new RegExp(`/apps/[^/]+${endpoint}$`);
+        return this.page.waitForResponse(
+          response => response.request().method() === 'GET' && pattern.test(new URL(response.url()).pathname),
+          { timeout: 30000 },
+        );
+      }),
+    );
+    // 保存失败时不会等待刷新，先挂上空处理避免未处理的拒绝
+    refreshed.catch(() => undefined);
+    return async () => {
+      await refreshed;
+    };
   }
 
   private waitForBuilderConfigSaveResponse() {
@@ -192,15 +262,29 @@ export default class BuildConfigPage extends AppDetailBase {
     await expect(this.getBuilderConfigDefaultBranchInput()).toHaveValue(value);
   }
 
+  /** 当前配置的默认分支应是原分支，或本次为失效配置重选的分支。 */
+  async expectBuilderBranchKeptOrReselected(original: string, selected: string) {
+    const branch = await this.getBuilderConfigDefaultBranchInput().inputValue();
+    expect([original, selected], '当前配置应保留仍有效的原分支，或改为本次重选的分支').toContain(branch);
+  }
+
   /** 断言构建配置侧栏展示当前来源对应表单 */
   async expectBuilderConfigCurrentSourceFormVisible() {
     const sourceType = await this.getBuilderConfigSourceType();
     if (sourceType === 'codeRepository') {
       const repositoryForm = this.getBuilderConfigSideslider().getByTestId('git-repository-form');
-      if (await repositoryForm.isVisible()) {
+      if (this.isHelmLike()) {
+        if (await repositoryForm.isVisible()) {
+          await expect(repositoryForm).toContainText(/代码库|代码仓库/);
+        } else {
+          await this.getBuilderConfigFormItem('代码库').waitFor({ state: 'visible', timeout: 10000 });
+        }
+      } else if (this.isBuilderSourceSideslider()) {
         await expect(repositoryForm).toContainText(/代码库|代码仓库/);
+        await expect(this.getBuilderConfigFormItem('默认分支')).toBeHidden();
+        return;
       } else {
-        await this.getBuilderConfigFormItem('代码库').waitFor({ state: 'visible', timeout: 10000 });
+        await expect(repositoryForm).toBeHidden();
       }
       for (const label of ['默认分支', '构建目录', '构建参数', '推荐版本号']) {
         await this.getBuilderConfigFormItem(label).waitFor({ state: 'visible', timeout: 10000 });
@@ -257,6 +341,18 @@ export default class BuildConfigPage extends AppDetailBase {
   async expectBuilderConfigSectionVisible() {
     const section = this.getBuildConfigSection();
     await section.waitFor({ state: 'visible', timeout: 15000 });
+    if (!this.isHelmLike()) {
+      if (this.isOnBuildConfigsTab()) {
+        const source = this.getBuildSourceSection();
+        await source.getByText('来源：', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+        await source.getByRole('button', { name: '编辑' }).waitFor({ state: 'visible', timeout: 10000 });
+        await section.getByRole('button', { name: '编辑' }).first().waitFor({ state: 'visible', timeout: 10000 });
+        return;
+      }
+      await section.getByText('来源：', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+      await section.getByRole('button', { name: '前往构建管理' }).waitFor({ state: 'visible', timeout: 10000 });
+      return;
+    }
     await section
       .getByText('来源：', { exact: true })
       .or(section.getByText('应用镜像来源', { exact: false }))
@@ -274,6 +370,15 @@ export default class BuildConfigPage extends AppDetailBase {
   async expectBuilderConfigSidesliderVisible() {
     const slider = this.getBuilderConfigSideslider();
     await slider.waitFor({ state: 'visible', timeout: 10000 });
+    if (!this.isHelmLike() && !this.isBuilderSourceSideslider()) {
+      // 构建配置侧栏沿用应用来源，不能切换来源
+      await expect(slider.locator('.bk-form-label').first()).toBeVisible();
+      await expect(this.getBuilderConfigFormItem('来源')).toBeHidden();
+      await this.getBuilderConfigSubmitButton().waitFor({ state: 'visible', timeout: 10000 });
+      await slider.getByRole('button', { name: '取消' }).waitFor({ state: 'visible', timeout: 10000 });
+      await this.expectBuilderConfigCurrentSourceFormVisible();
+      return;
+    }
     await this.getBuilderConfigSourceFormItem().waitFor({ state: 'visible', timeout: 10000 });
     if (
       await this.getBuilderConfigSourceButton('代码仓库')
@@ -344,7 +449,13 @@ export default class BuildConfigPage extends AppDetailBase {
       return;
     }
     const repository = expected.codeRepo!;
-    await expect(this.getBuilderConfigFormItem('代码库')).toContainText(repository.repoURL!);
+    if (this.isBuilderSourceSideslider()) {
+      await expect(this.getBuilderConfigFormItem('代码库')).toContainText(repository.repoURL!);
+      return;
+    }
+    if (this.isHelmLike()) {
+      await expect(this.getBuilderConfigFormItem('代码库')).toContainText(repository.repoURL!);
+    }
     for (const [label, value] of [
       ['默认分支', repository.defaultBranch],
       ['构建目录', repository.sourceDir],
@@ -369,21 +480,34 @@ export default class BuildConfigPage extends AppDetailBase {
     return this.page.locator('.bkms-content').filter({ hasText: '构建配置' }).first();
   }
 
+  /** 获取构建管理里的构建来源卡片 */
+  getBuildSourceSection(): Locator {
+    return this.page
+      .locator('.bkms-content')
+      .filter({ has: this.page.locator('.bkms-content-title').filter({ hasText: '构建来源' }) })
+      .first();
+  }
+
   /** 进入基本信息页（基本信息 = 二级菜单 key: info） */
   async gotoBaseInfo() {
     await this.gotoMenu('info');
     await this.expectBuilderConfigSectionVisible();
   }
 
-  /** 打开编辑构建配置侧栏 */
+  /** 进入构建管理的构建配置 Tab */
+  async gotoBuildConfigsTab() {
+    await this.gotoMenu('build', { activeTab: 'configs' });
+    await this.expectBuilderConfigSectionVisible();
+  }
+
+  /** 打开编辑构建配置侧栏；非 Helm 应用的入口在构建配置 Tab */
   async openBuilderConfigSideslider() {
-    this.builderConfigInvalidSubmitted = false;
-    this.builderConfigInvalidFieldLabel = '';
-    this.builderConfigOriginalDefaultBranch = '';
-    this.builderConfigOriginalImageRegistryName = '';
-    await this.getBuildConfigSection().getByRole('button', { name: '编辑' }).click();
-    await this.waitForSideslider();
-    await this.expectBuilderConfigSidesliderVisible();
+    await this.openBuilderSideslider('config');
+  }
+
+  /** 打开编辑构建来源侧栏；仅非 Helm 应用 */
+  async openBuilderSourceSideslider() {
+    await this.openBuilderSideslider('source');
   }
 
   async openHelmChartConfigSideslider() {
@@ -395,22 +519,50 @@ export default class BuildConfigPage extends AppDetailBase {
     await expect(this.page.getByText('编辑 Helm chart 配置', { exact: true })).toBeVisible();
   }
 
-  async reloadBaseInfo() {
+  async reloadBuildConfigPage() {
     await this.page.reload({ waitUntil: 'domcontentloaded' });
     await this.expectBuilderConfigSectionVisible();
   }
 
-  async saveBuilderConfigAndExpectRequest(appID: string, expected: BuilderSaveRequest) {
+  /**
+   * 保存并核对请求体。
+   * whole：整包保存；source：只更新代码库；content：只更新单份配置的构建选项。
+   */
+  async saveBuilderConfigAndExpectRequest(
+    appID: string,
+    expected: BuilderSaveRequest,
+    endpoint: 'content' | 'source' | 'whole' = 'whole',
+  ) {
+    const waitForRefresh = this.trackBuilderRefresh();
     const [response] = await Promise.all([
       this.page.waitForResponse(result => this.isBuilderSaveRequest(result.url(), result.request().method(), appID)),
       this.getBuilderConfigSubmitButton().click(),
     ]);
     const body = response.request().postDataJSON();
-    expect(body, '构建配置保存请求与表单不一致').toMatchObject(expected);
-    if (expected.pipeline) {
-      expect(body.pipeline.params, '流水线参数不能残留旧字段').toEqual(expected.pipeline.params);
+    const { pathname } = new URL(response.url());
+    if (endpoint === 'source') {
+      const { repoAlias, repoURL, type } = expected.codeRepo!;
+      expect(pathname).toMatch(/\/build-source$/);
+      expect(body, '构建来源保存请求与表单不一致').toEqual({ codeRepo: { repoAlias, repoURL, type } });
+    } else if (endpoint === 'content') {
+      const { defaultBranch, dockerBuildArgs, dockerfile, imageBuildMode, sourceDir } = expected.codeRepo!;
+      expect(pathname).toMatch(/\/build-configs\/[^/]+$/);
+      expect(body.codeRepo, '构建配置保存请求与表单不一致').toEqual({
+        defaultBranch,
+        dockerBuildArgs,
+        dockerfile,
+        imageBuildMode,
+        sourceDir,
+      });
+    } else {
+      expect(pathname).toMatch(/\/build-configs$/);
+      expect(body, '构建配置保存请求与表单不一致').toMatchObject(expected);
+      if (expected.pipeline) {
+        expect(body.pipeline.params, '流水线参数不能残留旧字段').toEqual(expected.pipeline.params);
+      }
     }
     await this.assertApiResponseOk(response, '保存构建配置');
+    await waitForRefresh();
     await this.expectBuilderConfigSaveCompleted();
   }
 
@@ -432,10 +584,32 @@ export default class BuildConfigPage extends AppDetailBase {
     }
 
     const responsePromise = this.waitForBuilderConfigSaveResponse();
+    const waitForRefresh = this.trackBuilderRefresh();
     await this.getBuilderConfigSubmitButton().click();
     await this.assertApiResponseOk(await responsePromise, '保存构建配置');
+    await waitForRefresh();
     await this.expectBuilderConfigSidesliderClosed();
     await this.expectBuilderConfigSectionVisible();
+  }
+
+  /** 等待来源侧滑的默认分支校验结束，为尚未选择的配置选中指定分支，返回是否重新选择。 */
+  async selectBuilderBranchIfNeeded(branch: string) {
+    const check = this.getBuilderConfigSideslider().getByTestId('source-branch-check');
+    await expect(check).toBeVisible();
+    await expect(check.getByText('正在校验默认分支…')).toBeHidden({ timeout: 30000 });
+    await expect(this.getBuilderConfigSubmitButton(), '默认分支校验未能完成').toBeEnabled();
+    const rows = check.getByTestId('missing-branch-row');
+    const rowCount = await rows.count();
+    if (rowCount) {
+      for (let index = 0; index < rowCount; index++) {
+        await this.selectBuilderBranch(rows.nth(index).locator('.bk-select'), branch);
+      }
+      return true;
+    }
+    const select = check.locator('.bk-select');
+    if (!(await select.count())) return false;
+    await this.selectBuilderBranch(select, branch);
+    return true;
   }
 
   async selectBuilderPipeline(pipeline: BuilderPipeline) {
@@ -508,11 +682,9 @@ export default class BuildConfigPage extends AppDetailBase {
       return;
     }
 
-    const repoButton =
-      sourceType === 'imageRegistry'
-        ? this.getBuilderConfigSourceButton('代码仓库')
-        : this.getBuilderConfigSourceButton('源码仓库');
-    if (await this.isBuilderConfigSourceDisabled(sourceType === 'imageRegistry' ? '代码仓库' : '源码仓库')) {
+    const repoSourceName = sourceType === 'imageRegistry' && this.isHelmLike() ? '代码仓库' : '源码仓库';
+    const repoButton = this.getBuilderConfigSourceButton(repoSourceName);
+    if (await this.isBuilderConfigSourceDisabled(repoSourceName)) {
       await this.expectBuilderConfigCurrentSourceFormVisible();
       return;
     }

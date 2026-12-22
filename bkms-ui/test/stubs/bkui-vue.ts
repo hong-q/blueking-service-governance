@@ -236,6 +236,23 @@ const Loading = defineComponent({
 export { Input, Loading, ResizeLayout };
 export { Popover, Sideslider };
 export { OverflowTitle };
+export const Message = () => undefined;
+export const Switcher = createEmptyStub();
+const TabPanel = defineComponent({
+  name: 'TabPanelStub',
+  props: {
+    label: { type: String, default: '' },
+    name: { type: String, default: '' },
+  },
+  template: '<div>{{ label }}</div>',
+});
+export const Tab = Object.assign(
+  defineComponent({
+    name: 'TabStub',
+    template: '<div><slot /></div>',
+  }),
+  { TabPanel },
+);
 export const Tag = createEmptyStub();
 export const Dropdown = Object.assign(createEmptyStub(), {
   DropdownMenu: createEmptyStub(),

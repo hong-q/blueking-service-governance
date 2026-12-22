@@ -309,6 +309,10 @@
             </template>
             <template #default>
               <div class="flex px-[24px] gap-[36px] text-[12px] h-[18px] leading-[18px]">
+                <!-- 多份构建配置时标出本次源码构建使用的配置 -->
+                <span v-if="supportsMultiBuildConfig"
+                  >{{ $t('构建配置') }}: {{ latestDeployStatus?.buildConfigName || '--' }}</span
+                >
                 <span>{{ latestRevisionLabel }}: {{ latestRevisionText }}</span>
                 <span>{{ $t('镜像 Tag') }}: {{ latestDeployStatus?.imageTag || '--' }}</span>
                 <span>{{ $t('操作人') }}: <UserDisplay :value="latestDeployStatus?.operator" /></span>
@@ -475,6 +479,7 @@
   import TabHeader from '~/components/tab-header.vue';
   import { isAppModelAppType, isHelmLikeAppType } from '~/composables/app-type';
   import { useAlertVisibility } from '~/composables/use-alert-visibility';
+  import { useAppBuildConfigs } from '~/composables/use-app-build-configs';
   import { useAppVisibleEnvs } from '~/composables/use-app-visible-envs';
   import { type DeployStatusInfo, useDeployStatusMap } from '~/composables/use-deploy-status';
   import { buildEnvSelectionScopeKey } from '~/composables/use-go-deploy-env';
@@ -956,7 +961,8 @@
     },
   );
 
-  const latestDeployStatus = ref<LatestDeployStatus | null>(null);
+  // buildConfigName：本次构建使用的构建配置名称，待后端在 latest-status 中返回
+  const latestDeployStatus = ref<(LatestDeployStatus & { buildConfigName?: string }) | null>(null);
   /** 分批发布进行中的批次进度；由横幅控制器的完整进度派生，用于部署状态展示「灰度发布中」。 */
   const canaryProgress = computed<DeployOverviewCanaryProgress | null>(() =>
     toCanaryProgress(batchReleaseProgress.value),
@@ -1039,6 +1045,8 @@
     seenKeys: [APP_BUILD_STATUS.RUNNING],
     alwaysShowKeys: [APP_BUILD_STATUS.FAILED, ...BUILD_INTERRUPT_STATUSES],
   });
+
+  const { supportsMultiBuildConfig } = useAppBuildConfigs();
 
   /** 获取当前环境最近一次部署状态，供实例页状态提示及轮询刷新使用。 */
   async function handleGetLatestDeployStatus() {

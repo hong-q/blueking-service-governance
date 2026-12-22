@@ -168,7 +168,7 @@ export const BuildsService = {
    * @path /apps/{appID}/builds
    * @tag builds
    * @param appID path string required 应用 ID
-   * @param keyword query string 搜索关键字
+   * @param keyword query string 搜索关键字，按构建配置名称、制品地址、触发人模糊匹配
    * @param buildConfigID query string 按构建配置 ID 筛选
    * @param page query number required 分页参数：页码，从 1 开始
    * @param pageSize query number required 分页参数：每页数量，支持 5/10/20/50/100

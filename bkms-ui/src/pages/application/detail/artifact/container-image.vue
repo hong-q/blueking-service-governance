@@ -34,7 +34,7 @@
           <template #right>
             <Layout.shape
               :height="32"
-              :width="400"
+              :width="520"
             />
           </template>
         </FlexRow>
@@ -62,15 +62,11 @@
           <div class="flex">
             <SearchSelect
               v-model="searchValue"
-              class="w-[400px] bkms-bg-card relative z-[100]"
+              class="w-[520px] bkms-bg-card relative z-[100]"
               :data="artifactSearchData"
-              :placeholder="
-                createPlaceholder({
-                  type: 'searchSelect',
-                  labels: [' Tag'],
-                })
-              "
+              :placeholder="searchPlaceholder"
               unique-select
+              :validate-values="showBuildConfig ? validateSearchValues : undefined"
               value-behavior="need-key"
             />
           </div>
@@ -129,6 +125,7 @@
             <ExpandContent
               :env-name-display-map="envNameDisplayMap"
               :row="row"
+              :show-build-config="showBuildConfig"
             />
           </template>
         </TableColumn>
@@ -164,6 +161,18 @@
                 </div>
               </Tag>
             </div>
+          </template>
+        </TableColumn>
+        <!-- 镜像所属构建配置由成功构建记录反推；外部推送或无法关联时为空 -->
+        <TableColumn
+          v-if="showBuildConfig"
+          field="buildConfigName"
+          :label="t('构建配置')"
+          show-overflow="tooltip"
+          :width="140"
+        >
+          <template #default="{ row }: { row: AppImageOutputObj }">
+            {{ row.buildConfigName || '--' }}
           </template>
         </TableColumn>
         <!-- 源材料：与构建管理一致，分支 / Tag 为纯文本，Commit 为链接 -->
@@ -211,6 +220,7 @@
           field="builtAt"
           :label="t('构建时间')"
           show-overflow="tooltip"
+          sortable
           :width="180"
         >
           <template #default="{ row }">
@@ -261,14 +271,22 @@
         >
           <template #default="{ row }">
             <div class="flex items-center gap-[16px]">
-              <Button
-                :disabled="row.isPromoted"
-                text
-                theme="primary"
-                @click.stop="handlePromote(row)"
+              <span
+                v-bk-tooltips="{
+                  content: t('该镜像已晋级，不能再次晋级'),
+                  disabled: !row.isPromoted,
+                }"
+                class="inline-flex"
               >
-                {{ t('晋级') }}
-              </Button>
+                <Button
+                  :disabled="row.isPromoted"
+                  text
+                  theme="primary"
+                  @click.stop="handlePromote(row)"
+                >
+                  {{ t('晋级') }}
+                </Button>
+              </span>
               <Button
                 text
                 theme="primary"
@@ -379,11 +397,12 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed, defineAsyncComponent, h, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+  import { computed, defineAsyncComponent, h, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
   import { Table, TableColumn } from '@blueking/table';
   import { Alert, Button, Dialog, Message, SearchSelect, Tag } from 'bkui-vue';
   import { Done } from 'bkui-vue/lib/icon';
+  import { uniqBy } from 'lodash-es';
   import { useI18n } from 'vue-i18n';
   import { AppImageOutputObj } from '~/@types/v1/images';
   import { EnvService, ImagesService } from '~/api/modules/v1';
@@ -392,6 +411,8 @@
   import FieldItem from '~/components/field-item.vue';
   import MoreTag from '~/components/more-tag.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
+  import { isHelmLikeAppType } from '~/composables/app-type';
+  import { useAppBuildConfigs } from '~/composables/use-app-build-configs';
   import useAppEnvNameMapping from '~/composables/use-app-env-name-mapping';
   import { groupDeployedEnvs, resolveDeployedEnvDisplayName } from '~/composables/use-deployed-envs';
   import { envTypeTagClassMap } from '~/composables/use-env-manager';
@@ -406,7 +427,7 @@
   import DeleteImageTagDialog from './components/delete-image-tag-dialog.vue';
   import PermErrorDialog from './components/perm-error-dialog.vue';
 
-  import type { ISearchValue } from 'bkui-vue/lib/search-select/utils';
+  import type { ICommonItem, ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
   import type { ImageTagUsagesOutputObj } from '~/@types/v1/images';
   import type { DeployedEnvTag } from '~/composables/use-deployed-envs';
 
@@ -425,6 +446,23 @@
 
   const appDetailStore = useAppDetail();
   const userNameStore = useUserNameStore();
+  const { buildConfigs, supportsMultiBuildConfig } = useAppBuildConfigs();
+  const isHelmLike = computed(() => isHelmLikeAppType(appDetailStore.appType || appDetailStore.appDetail?.type));
+  /** 应用全部镜像已关联的构建配置，含已删除的配置。 */
+  const imageBuildConfigs = ref<ICommonItem[]>([]);
+  /** Helm、Agones 保持原有交互；其余应用存在多份配置，或镜像来自多种配置时展示构建配置。 */
+  const showBuildConfig = computed(
+    () => !isHelmLike.value && (supportsMultiBuildConfig.value || imageBuildConfigs.value.length > 1),
+  );
+  /** 只提供实际存在的构建配置，不包含「未关联配置」筛选项。 */
+  const buildConfigOptions = computed<ICommonItem[]>(() =>
+    uniqBy(
+      [...buildConfigs.value.map(({ id, name }) => ({ id, name })), ...imageBuildConfigs.value].filter(
+        item => item.id && item.name,
+      ),
+      'id',
+    ),
+  );
 
   const { envNameDisplayMap, fetchEnvNameDisplayMap, getEnvDisplayName } = useAppEnvNameMapping();
   /** 环境 name → type 映射 */
@@ -446,12 +484,35 @@
   const sortConfig = ref({
     multiple: false,
     trigger: 'cell',
+    sortMethod: ({
+      data,
+      sortList,
+    }: {
+      data: AppImageOutputObj[];
+      sortList: { field: string; order: 'asc' | 'desc' }[];
+    }) => {
+      const order = sortList[0]?.order;
+      if (!order) return data;
+
+      return data.sort((a, b) => {
+        const timeA = a.builtAt ? Date.parse(a.builtAt) : NaN;
+        const timeB = b.builtAt ? Date.parse(b.builtAt) : NaN;
+        const hasTimeA = !Number.isNaN(timeA);
+        const hasTimeB = !Number.isNaN(timeB);
+
+        // 没有有效构建时间的镜像，无论升序还是降序都固定放在末尾。
+        if (hasTimeA !== hasTimeB) return hasTimeA ? -1 : 1;
+        if (!hasTimeA) return 0;
+        return order === 'asc' ? timeA - timeB : timeB - timeA;
+      });
+    },
   });
 
   // 列设置：镜像 Tag 是行标识，不可隐藏
   const { settings, handleSettingChange } = useTableSettings('artifact-image-table', {
-    defaultChecked: ['tag', 'sourceMaterial', 'size', 'builtAt', 'digest', 'deployedEnvs'],
-    disabled: ['tag'],
+    defaultChecked: ['tag', 'buildConfigName', 'sourceMaterial', 'size', 'builtAt', 'digest', 'deployedEnvs'],
+    // 未渲染构建配置列时，避免保存列设置把该列记为隐藏
+    disabled: () => (showBuildConfig.value ? ['tag'] : ['tag', 'buildConfigName']),
   });
 
   const tooltipConfig = {
@@ -492,23 +553,53 @@
     iconClose: 'bkms-icon bkms-icon-right-shape !text-bkms-navy-5 hover:!bkms-text-body p-[2px]',
   };
 
-  const artifactSearchData = shallowRef([
+  const BUILD_CONFIG_SEARCH_ID = 'buildConfigID';
+  const artifactSearchData = computed<ISearchItem[]>(() => [
     {
       name: 'Tag',
       id: 'tag',
       multiple: false,
     },
+    ...(showBuildConfig.value
+      ? [
+          {
+            name: t('构建配置'),
+            id: BUILD_CONFIG_SEARCH_ID,
+            multiple: false,
+            onlyRecommendChildren: true,
+            children: buildConfigOptions.value,
+          },
+        ]
+      : []),
   ]);
+  const searchPlaceholder = computed(() =>
+    createPlaceholder({
+      type: 'searchSelect',
+      labels: showBuildConfig.value ? [' Tag', '构建配置'] : [' Tag'],
+    }),
+  );
   const searchValue = ref<ISearchValue[]>([]);
   const { setTypeToError, clearErrorType, curExceptionType } = useTableEmpty({
     filters: searchValue,
   });
 
-  const searchKeyword = computed(() => {
-    if (!searchValue.value || searchValue.value.length === 0) return '';
-    const searchItem = searchValue.value[0];
-    return searchItem?.values?.[0]?.id || '';
-  });
+  /** 构建配置只能从已有配置中选择，接口按配置 ID 过滤。 */
+  function hasBuildConfigOption(id?: string) {
+    return buildConfigOptions.value.some(item => item.id === id);
+  }
+
+  function searchItemValue(id: string) {
+    return searchValue.value?.find(item => item.id === id)?.values?.[0]?.id || '';
+  }
+
+  async function validateSearchValues(item: ISearchItem | null, values: ICommonItem[]) {
+    if (item?.id !== BUILD_CONFIG_SEARCH_ID) return true;
+    return values.every(value => hasBuildConfigOption(value.id)) || t('请选择构建配置');
+  }
+
+  const searchKeyword = computed(() => searchItemValue('tag'));
+  /** 镜像列表按构建配置筛选，空串表示全部。 */
+  const filterBuildConfigID = computed(() => searchItemValue(BUILD_CONFIG_SEARCH_ID));
 
   const isLoading = ref(false);
   const isRefreshing = ref(false);
@@ -527,6 +618,7 @@
       const res = await ImagesService.listAppImages({
         appID: appDetailStore.appID,
         keyword: searchKeyword.value,
+        ...(showBuildConfig.value && filterBuildConfigID.value ? { buildConfigID: filterBuildConfigID.value } : {}),
         page: pagination.value.current,
         pageSize: pagination.value.limit,
       });
@@ -539,6 +631,7 @@
         })) || [];
       void userNameStore.resolveUserNames(artifactList.value.map(item => item.promotedBy));
       count.value = Number(res?.count) || 0;
+      imageBuildConfigs.value = (res.buildConfigs || []).map(({ id = '', name = '' }) => ({ id, name }));
       productionEnvNames.value = res.productionEnvNames || [];
       snapshotLastError.value = res.snapshotStatus?.lastError || '';
       snapshotRefreshStatus.value = res.snapshotStatus?.refreshStatus || 'idle';
@@ -747,13 +840,33 @@
     },
   );
 
-  watch(searchKeyword, async () => {
+  watch([searchKeyword, filterBuildConfigID], async () => {
     if (pagination.value.current === 1) {
       await fetchArtifactList();
     } else {
       pageChange(1);
     }
   });
+
+  function clearBuildConfigFilter() {
+    if (!filterBuildConfigID.value) return;
+    searchValue.value = searchValue.value.filter(item => item.id !== BUILD_CONFIG_SEARCH_ID);
+  }
+
+  /** 筛选中的构建配置已不存在或不再展示构建配置时，取消该筛选。 */
+  watch([showBuildConfig, buildConfigOptions], () => {
+    if (!showBuildConfig.value || !hasBuildConfigOption(filterBuildConfigID.value)) {
+      clearBuildConfigFilter();
+    }
+  });
+
+  watch(
+    () => appDetailStore.appID,
+    () => {
+      imageBuildConfigs.value = [];
+      clearBuildConfigFilter();
+    },
+  );
 
   onBeforeUnmount(() => {
     stopPolling();

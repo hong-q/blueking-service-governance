@@ -99,7 +99,7 @@ export interface ListBuildRecordsRequest {
    */
   appID: string;
   /**
-   * 搜索关键字
+   * 搜索关键字，按构建配置名称、制品地址、触发人模糊匹配
    */
   keyword?: string;
   /**
@@ -191,7 +191,7 @@ export interface UpdateBuildConfigInput {
   /**
    * 构建来源：codeRepository / imageRegistry / pipeline
    */
-  sourceType: "codeRepository" | "imageRegistry" | "pipeline";
+  sourceType: 'codeRepository' | 'imageRegistry' | 'pipeline';
   /**
    * 镜像 Tag 配置
    */
@@ -275,7 +275,7 @@ export interface CreateBuildInput {
   /**
    * 代码来源类型（branch / tag / commit），缺省为 branch
    */
-  revisionType?: "branch" | "tag" | "commit";
+  revisionType?: 'branch' | 'tag' | 'commit';
 }
 
 export interface CreateBuildOutput {
@@ -658,7 +658,7 @@ export interface RepositoryBuildOptionsInput {
   /**
    * ImageBuildMode 镜像构建方式：repositoryDockerfile 表示使用仓库 Dockerfile，platform 表示平台通用构建
    */
-  imageBuildMode?: "platform" | "repositoryDockerfile";
+  imageBuildMode?: 'platform' | 'repositoryDockerfile';
   /**
    * PlatformBuildConfig 平台通用构建配置，仅 imageBuildMode=platform 时有效；Dockerfile 是流水线内部中间产物
    */
@@ -677,7 +677,7 @@ export interface TagConfigInput {
   /**
    * Tag 生成策略：semver 或 custom
    */
-  type: "semver" | "custom";
+  type: 'semver' | 'custom';
 }
 
 export interface CustomTagOptsInput {
@@ -797,7 +797,7 @@ export interface RepositoryBuildConfigInput {
   /**
    * ImageBuildMode 镜像构建方式：repositoryDockerfile 表示使用仓库 Dockerfile，platform 表示平台通用构建
    */
-  imageBuildMode?: "platform" | "repositoryDockerfile";
+  imageBuildMode?: 'platform' | 'repositoryDockerfile';
   /**
    * 仓库密码，仅 bare_git 代码源使用，账号不变时不传则沿用已保存的
    */

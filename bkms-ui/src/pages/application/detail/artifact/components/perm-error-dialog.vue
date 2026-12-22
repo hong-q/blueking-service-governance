@@ -66,6 +66,7 @@
   import { Button, Dialog } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute, useRouter } from 'vue-router';
+  import { BUILD_TAB_NAMES } from '~/pages/application/detail/app-build/build-tabs';
   import { useAppDetail } from '~/stores/app-detail';
 
   const isShow = defineModel<boolean>('isShow');
@@ -90,8 +91,7 @@
   /** 跳转去配置构建凭证 */
   function handleGoConfig() {
     isShow.value = false;
-    // 通过 store 瞬态标记携带「去配置」来源（镜像仓库），构建页据此自动打开对应来源的侧栏。
-    // 不再走 route.params，避免污染路由且保证只生效一次（构建页会在打开侧栏时消费并清空标记）。
+    // 通过 store 瞬态标记落到构建配置 Tab，同时写入 activeTab=configs，避免回到默认的构建记录。
     appDetailStore.setPendingBuilderSource('imageRegistry');
     // 延迟跳转，避免在关闭对话框时，对话框的关闭动画和路由跳转动画同时进行
     navTimer.value = setTimeout(() => {
@@ -101,6 +101,9 @@
         params: {
           ...route.params,
           menuName: 'build',
+        },
+        query: {
+          activeTab: BUILD_TAB_NAMES.configs,
         },
       });
     }, 300);

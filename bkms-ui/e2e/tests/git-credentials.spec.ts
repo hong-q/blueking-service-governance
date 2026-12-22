@@ -166,7 +166,7 @@ test.describe('Git 仓库账号密码（全业务接口 mock）', () => {
     await expect(detail.buildConfig.getBuildConfigSection()).toContainText(GIT_TEST_REPO);
     await expect(detail.buildConfig.getBuildConfigSection()).toContainText(GIT_TEST_USERNAME);
     await expect(detail.buildConfig.getBuildConfigSection().getByText('仓库密码', { exact: true })).toHaveCount(0);
-    await detail.buildConfig.openBuilderConfigSideslider();
+    await detail.buildConfig.openBuilderSourceSideslider();
     const form = repositoryForm(page);
     await expect(form.root).toBeVisible();
     await expect(form.input('username')).toHaveValue(GIT_TEST_USERNAME);
@@ -212,8 +212,8 @@ test.describe('Git 仓库账号密码（全业务接口 mock）', () => {
   test('已保存的公开仓库可在账号密码留空时保存', async ({ page, request }) => {
     const state = await installGitCredentialsMocks(page, { publicBuildRepo: true });
     const detail = new AppDetailPage(dependencies(page, request));
-    await detail.buildConfig.gotoBaseInfo();
-    await detail.buildConfig.openBuilderConfigSideslider();
+    await detail.buildConfig.gotoBuildConfigsTab();
+    await detail.buildConfig.openBuilderSourceSideslider();
     const form = repositoryForm(page);
     await expect.poll(() => state.repositoryQueries.length).toBeGreaterThan(0);
     await expect(form.input('username')).toHaveValue('');
@@ -232,8 +232,8 @@ test.describe('Git 仓库账号密码（全业务接口 mock）', () => {
   test('仅回显账号后取消编辑无需确认', async ({ page, request }) => {
     const state = await installGitCredentialsMocks(page);
     const detail = new AppDetailPage(dependencies(page, request));
-    await detail.buildConfig.gotoBaseInfo();
-    await detail.buildConfig.openBuilderConfigSideslider();
+    await detail.buildConfig.gotoBuildConfigsTab();
+    await detail.buildConfig.openBuilderSourceSideslider();
     const form = repositoryForm(page);
     await expect(form.input('username')).toHaveValue(GIT_TEST_USERNAME);
     await page.getByRole('button', { name: '取消', exact: true }).last().click();
@@ -246,8 +246,8 @@ test.describe('Git 仓库账号密码（全业务接口 mock）', () => {
   test('编辑账号或地址需重填密码，检测失败不保存，成功后保存不回显密码', async ({ page, request }) => {
     const state = await installGitCredentialsMocks(page);
     const detail = new AppDetailPage(dependencies(page, request));
-    await detail.buildConfig.gotoBaseInfo();
-    await detail.buildConfig.openBuilderConfigSideslider();
+    await detail.buildConfig.gotoBuildConfigsTab();
+    await detail.buildConfig.openBuilderSourceSideslider();
     const form = repositoryForm(page);
     await expect(form.passwordPlaceholder()).toBeVisible();
     await form.fill({ username: 'changed-user' });
@@ -271,7 +271,7 @@ test.describe('Git 仓库账号密码（全业务接口 mock）', () => {
       codeRepo: { type: 'Git', username: 'changed-user', password: GIT_TEST_PASSWORD },
     });
     await expect(form.root).toBeHidden();
-    await detail.buildConfig.openBuilderConfigSideslider();
+    await detail.buildConfig.openBuilderSourceSideslider();
     await expect(form.input('username')).toHaveValue('changed-user');
     await expect(form.passwordPlaceholder()).toBeVisible();
     await expect(form.root.getByTestId('git-repo-check')).toBeEnabled();
@@ -370,8 +370,8 @@ test.describe('Git 仓库账号密码（全业务接口 mock）', () => {
   test('OAUTH 能力继续展示工蜂项目下拉，无密码字段或连通测试', async ({ page, request }) => {
     const state = await installGitCredentialsMocks(page, { providers: [GIT_OAUTH_PROVIDER], savedProvider: 'TGit' });
     const detail = new AppDetailPage(dependencies(page, request));
-    await detail.buildConfig.gotoBaseInfo();
-    await detail.buildConfig.openBuilderConfigSideslider();
+    await detail.buildConfig.gotoBuildConfigsTab();
+    await detail.buildConfig.openBuilderSourceSideslider();
     const form = repositoryForm(page);
     await expect(form.root).toContainText('工蜂Git');
     await expect(form.root.getByTestId('git-repo-password')).toHaveCount(0);
@@ -480,14 +480,15 @@ test.describe('Git 仓库账号密码（全业务接口 mock）', () => {
   test('构建管理编辑保存后，分支和 Tag 查询使用后端返回别名', async ({ page, request }) => {
     const state = await installGitCredentialsMocks(page);
     const detail = new AppDetailPage(dependencies(page, request));
-    await detail.gotoMenu('build');
-    await page.getByRole('button', { name: /构建配置$/ }).click();
+    await detail.buildConfig.gotoBuildConfigsTab();
+    await detail.buildConfig.openBuilderSourceSideslider();
     const form = repositoryForm(page);
     await expect(form.input('username')).toHaveValue(GIT_TEST_USERNAME);
     await expect(form.passwordPlaceholder()).toBeVisible();
     await saveButton(page).click();
     await expect.poll(() => state.saves.length).toBe(1);
     await expect(form.root).toBeHidden();
+    await detail.gotoMenu('build', { activeTab: 'records' });
     await page.getByRole('button', { name: '执行构建', exact: true }).click();
     await expect(page.locator('.repo-ref-select')).toBeVisible();
     await expect.poll(() => state.refs.some(refURL => new URL(refURL).pathname.endsWith('/branches'))).toBe(true);

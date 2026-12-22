@@ -163,6 +163,18 @@
             :model-value="imageSource"
             @update:model-value="handleChangeImageSource"
           />
+          <!-- 源码构建时指定本次使用的构建配置 -->
+          <Form.FormItem
+            v-if="imageSource === 'code' && supportsMultiBuildConfig"
+            :label="$t('构建配置')"
+            property="buildConfigID"
+          >
+            <BuildConfigSelect
+              v-model="formModel.buildConfigID"
+              :configs="buildConfigs"
+              @update:model-value="handleBuildConfigChange"
+            />
+          </Form.FormItem>
           <CodeRevisionField
             v-if="imageSource === 'code'"
             ref="branchSelectRef"
@@ -262,6 +274,7 @@
   import { type RevisionType, revisionRequestFields } from '~/components/code-revision/revision';
   import SvgIcon from '~/components/svg-icon.vue';
   import { isAppModelAppType } from '~/composables/app-type';
+  import { useAppBuildConfigs } from '~/composables/use-app-build-configs';
   import { useAppRepoRefSelect } from '~/composables/use-app-repo-ref-select';
   import { useAppVisibleEnvs } from '~/composables/use-app-visible-envs';
   import { useGPAConfigPolling } from '~/composables/use-gpa-config-polling';
@@ -269,6 +282,7 @@
   import useLeaveConfirm from '~/composables/use-leave-confirm';
   import { useRecommendTag } from '~/composables/use-recommend-tag';
   import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
+  import BuildConfigSelect from '~/pages/application/components/build-config-select.vue';
   import ImageSelect from '~/pages/application/components/image-select.vue';
   import AutoScaleTag from '~/pages/application/detail/components/auto-scale-tag.vue';
   import BuildLogPanel from '~/pages/application/detail/components/view-build-log/build-log-panel.vue';
@@ -305,6 +319,8 @@
   const { t } = useI18n();
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
+  const { buildConfigs, defaultBuildConfig, fetchBuildConfigs, findBuildConfig, supportsMultiBuildConfig } =
+    useAppBuildConfigs();
   const { checkDeployEnv, getEnvDeployDisabledReason } = useAppVisibleEnvs();
   const { getPermission } = useSpaceRolePermission();
   const deployDisabledReason = computed(() => getEnvDeployDisabledReason(trpcDeployStore.curEnvItem));
@@ -327,6 +343,7 @@
   const showCodeSource = computed(() => appDetailStore.appDetail?.buildConfig?.sourceType !== 'pipeline');
   const defaultRevision = ref('');
   const formModel = reactive<{
+    buildConfigID: string;
     imageTag: string;
     releaseMode: 'all' | 'canary';
     releaseStrategyID: string;
@@ -335,6 +352,7 @@
     revisionType: RevisionType;
     updateContent: 'both' | 'config' | 'image';
   }>({
+    buildConfigID: '',
     revision: '',
     revisionType: 'branch',
     imageTag: '',
@@ -358,8 +376,20 @@
     if (typeof minReplicas !== 'number' || typeof maxReplicas !== 'number') return '--';
     return `${minReplicas} ～ ${maxReplicas}`;
   });
+  /** 本次源码构建使用的构建配置；不支持多份配置时留空，交给后端使用默认配置。 */
+  function selectedBuildConfigID() {
+    return supportsMultiBuildConfig.value ? formModel.buildConfigID || defaultBuildConfig.value?.id || '' : '';
+  }
+  /** 所选构建配置的默认分支；未选中时回落到应用默认配置的分支。 */
+  function selectedDefaultBranch() {
+    return getDefaultBranch(findBuildConfig(selectedBuildConfigID())?.repoBuildConfig?.defaultBranch);
+  }
   const { getDefaultBranch, fetchRecommendTag } = useRecommendTag(
-    () => ({ revisionType: formModel.revisionType, revision: formModel.revision }),
+    () => ({
+      buildConfigID: shouldBuildFromSource.value ? selectedBuildConfigID() : '',
+      revisionType: formModel.revisionType,
+      revision: formModel.revision,
+    }),
     {
       manualFetchOnly: computed(() => !repoAlias.value),
       onRecommend: tag => {
@@ -370,10 +400,49 @@
     },
   );
 
+  /** 切换构建配置后，源码构建改用该配置的默认分支并重算推荐版本号。 */
+  async function handleBuildConfigChange() {
+    defaultRevision.value = selectedDefaultBranch();
+    // 直接换成新配置的默认分支，避免先清空再回填时分支字段残留必填校验
+    formModel.revision = defaultRevision.value;
+    formModel.revisionType = 'branch';
+    formModel.imageTag = '';
+    await prepareBranchAfterMount(defaultRevision.value);
+    await fetchRecommendTag();
+  }
+
   /** 来源或修订确认后重算推荐版本号，包括用户改过的版本号 */
   function handleRevisionConfirm() {
     fetchRecommendTag();
   }
+
+  /** 源码构建默认选中默认配置。 */
+  function resetBuildConfig() {
+    formModel.buildConfigID =
+      supportsMultiBuildConfig.value && shouldBuildFromSource.value ? defaultBuildConfig.value?.id || '' : '';
+  }
+
+  /** 配置列表晚到或刷新后，让源码构建回到仍然存在的默认配置，并联动分支和镜像 Tag。 */
+  watch(buildConfigs, () => {
+    if (!supportsMultiBuildConfig.value) {
+      formModel.buildConfigID = '';
+      return;
+    }
+    if (shouldBuildFromSource.value && !findBuildConfig(formModel.buildConfigID)) {
+      resetBuildConfig();
+      void handleBuildConfigChange();
+    }
+  });
+  watch(
+    () => formModel.updateContent,
+    () => {
+      resetBuildConfig();
+      // 切回源码构建时构建配置已重置为默认配置，分支和镜像 Tag 需要跟着更新
+      if (supportsMultiBuildConfig.value && shouldBuildFromSource.value) {
+        void handleBuildConfigChange();
+      }
+    },
+  );
   const { confirmBox, forceCleanDirtyTag, withPausedWatch } = useLeaveConfirm(formModel);
 
   // ---------- 发布方式 / 发布策略：与「快速部署」共用 useReleaseStrategy ----------
@@ -512,10 +581,12 @@
   /** 切换镜像来源；源码模式 prepare 默认分支并预拉列表 */
   async function handleChangeImageSource(source: ImageSourceType) {
     imageSource.value = source;
+    resetBuildConfig();
     if (source === 'code') {
       // 构建部署不支持分批发布，切到源码构建时回落为一次更新全部
       resetToAllInstances();
-      defaultRevision.value = getDefaultBranch();
+      defaultRevision.value = selectedDefaultBranch();
+      formModel.revision = defaultRevision.value;
       formModel.revisionType = 'branch';
       await prepareBranchAfterMount(defaultRevision.value);
       // 无仓库别名时 prepare 不会发出确认，需要主动拉一次推荐版本号
@@ -556,6 +627,8 @@
       };
       if (shouldBuildFromSource.value) {
         Object.assign(params, revisionRequestFields(showCodeSource.value, formModel.revisionType, formModel.revision));
+        // 未传 buildConfigID 时，后端使用应用默认构建配置。
+        if (selectedBuildConfigID()) params.buildConfigID = selectedBuildConfigID();
         const buildRes = await deployAPIs.buildAndCreateDeploy!(params);
         // 后端状态类型为 string，这里收窄为 BuildTips 支持的状态。
         const validStatuses: BuildStatus[] = ['failed', 'pollingBroken', 'running', 'success', 'warning'];
@@ -705,9 +778,12 @@
         formModel.releaseStrategyID = '';
       });
       imageSource.value = 'image';
+      formModel.buildConfigID = '';
       showBuildLog.value = false;
       formRef.value?.clearValidate();
     } else {
+      // 侧栏会被复用，打开时重新拉取构建配置。
+      void fetchBuildConfigs();
       // 打开弹窗时回填当前生效实例数；withPausedWatch 避免初始化赋值被标记为未保存修改。
       withPausedWatch(() => {
         formModel.updateContent = deployDisabledReason.value ? 'image' : 'both';

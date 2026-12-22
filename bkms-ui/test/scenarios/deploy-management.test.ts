@@ -31,9 +31,13 @@ import { useRoute } from 'vue-router';
 
 const harness = vi.hoisted(() => ({
   appType: 'trpc' as string,
+  env: null as null | { cluster: { isFederation: boolean }; name: string; status: string },
   envMode: 'single' as 'multi' | 'single',
+  latest: vi.fn(),
+  listBuildConfigs: vi.fn(),
   listFeatureEnvs: vi.fn().mockResolvedValue([]),
   refreshDeployStatuses: vi.fn().mockResolvedValue(true),
+  sourceType: '',
 }));
 
 /** 轻量标记组件：避免拉起真实子树的编译与请求 */
@@ -75,11 +79,15 @@ vi.mock('~/api/modules/bkmsserver', async () => {
   return { ApiServerService: createAnyServiceMock('ApiServerService') };
 });
 
+vi.mock('~/api/modules/build-configs', () => ({ BuildConfigsService: { list: harness.listBuildConfigs } }));
+vi.mock('~/pages/application/detail/deploy/use-deploy', () => ({
+  useDeployAPIs: () => ({ listLatestDeployRecords: harness.latest }),
+}));
 vi.mock('~/stores/app-detail', () => ({
   useAppDetail: () => ({
     appID: 'app-a',
     appType: harness.appType,
-    appDetail: {},
+    appDetail: { buildConfig: { sourceType: harness.sourceType } },
     loading: false,
     updateAppName: vi.fn(),
     updateAppID: vi.fn(),
@@ -90,7 +98,7 @@ vi.mock('~/stores/space', () => ({
 }));
 vi.mock('~/stores/trpc-deploy', () => ({
   useTrpcDeployStore: () => ({
-    curEnvItem: null,
+    curEnvItem: harness.env,
     updateCurEnvItem: vi.fn(),
   }),
 }));
@@ -150,6 +158,10 @@ beforeEach(() => {
   harness.envMode = 'single';
   useRoute().query = {};
   harness.listFeatureEnvs.mockResolvedValue([]);
+  harness.env = null;
+  harness.sourceType = '';
+  harness.latest.mockResolvedValue(null);
+  harness.listBuildConfigs.mockResolvedValue([]);
 });
 
 /** 预热页面模块：冷 transform 从 it 里挪出，避免慢机撞 testTimeout */
@@ -220,5 +232,41 @@ describe('多环境实例列表：部署状态刷新', () => {
       unmount();
       vi.useRealTimers();
     }
+  });
+});
+
+describe('部署管理：构建状态提示展示构建配置', () => {
+  beforeEach(() => {
+    useRoute().query.activeTab = 'instance';
+    harness.env = { cluster: { isFederation: false }, name: 'test', status: 'Ready' };
+    harness.sourceType = 'codeRepository';
+    harness.latest.mockResolvedValue({
+      buildID: 'b-1',
+      buildConfigName: 'gpu-build',
+      deploySource: 'buildAutoDeploy',
+      imageTag: 'v1.0.0',
+      revision: 'master',
+      stage: 'build',
+      status: 'running',
+    });
+  });
+
+  async function renderAlert(ids: string[]) {
+    harness.listBuildConfigs.mockResolvedValue(ids.map(id => ({ id, name: id })));
+    const { container } = await renderPage();
+    const view = within(container as HTMLElement);
+    await view.findByText('镜像 Tag: v1.0.0');
+    await waitFor(() => expect(harness.listBuildConfigs).toHaveBeenCalled());
+    return view;
+  }
+
+  it('当存在多份构建配置时，应标出本次源码构建使用的构建配置', async () => {
+    const view = await renderAlert(['default', 'gpu']);
+    expect(await view.findByText('构建配置: gpu-build')).toBeInTheDocument();
+  });
+
+  it('当只有一份构建配置时，构建状态提示应保持原样', async () => {
+    const view = await renderAlert(['default']);
+    expect(view.queryByText(/构建配置:/)).not.toBeInTheDocument();
   });
 });

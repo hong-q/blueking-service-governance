@@ -227,7 +227,35 @@ async function handleBkciRepositories(incoming: GitMockRoute, env: GitMockEnv) {
 }
 
 async function handleBuildConfigs(incoming: GitMockRoute, env: GitMockEnv) {
-  if (!isMethodPath(incoming.method, incoming.apiPath, 'PUT', `/apps/${GIT_TEST_APP}/build-configs`)) return false;
+  const configsPath = `/apps/${GIT_TEST_APP}/build-configs`;
+  const sourcePath = `/apps/${GIT_TEST_APP}/build-source`;
+  const { repoBuildConfig, sourceType } = env.state.app.buildConfig;
+  const source = {
+    appID: GIT_TEST_APP,
+    codeRepo: { repoAlias: repoBuildConfig.repoAlias, repoURL: repoBuildConfig.repoURL, type: repoBuildConfig.type },
+    defaultConfigID: 'git-test-config',
+    sourceType,
+  };
+  if (isMethodPath(incoming.method, incoming.apiPath, 'GET', configsPath)) {
+    await fulfill(incoming.route, [
+      {
+        appID: GIT_TEST_APP,
+        codeRepo: repoBuildConfig,
+        id: 'git-test-config',
+        isDefault: true,
+        name: 'default',
+        sourceType,
+      },
+    ]);
+    return true;
+  }
+  if (isMethodPath(incoming.method, incoming.apiPath, 'GET', sourcePath)) {
+    await fulfill(incoming.route, source);
+    return true;
+  }
+  // Helm 仍整包保存；其他应用只更新构建来源里的代码库
+  const savePath = env.state.app.type === 'helm' ? configsPath : sourcePath;
+  if (!isMethodPath(incoming.method, incoming.apiPath, 'PUT', savePath)) return false;
   const body = incoming.request.postDataJSON();
   env.state.saves.push(body);
   if (body.codeRepo) {

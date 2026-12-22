@@ -36,6 +36,14 @@
         value-color="var(--bkms-neutral-1)"
       />
       <FieldItem
+        v-if="showBuildConfig"
+        :container-height="32"
+        :field-value="t('构建配置')"
+        :field-width="100"
+        :value="row.buildConfigName || '--'"
+        value-color="var(--bkms-neutral-1)"
+      />
+      <FieldItem
         :container-height="32"
         :field-value="t('源材料')"
         :field-width="100"
@@ -181,6 +189,8 @@
   interface IProps {
     envNameDisplayMap?: Record<string, string>;
     row: AppImageOutputObj;
+    /** 与列表的「构建配置」列同步展示 */
+    showBuildConfig?: boolean;
   }
 
   const props = defineProps<IProps>();

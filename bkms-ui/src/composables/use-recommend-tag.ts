@@ -26,6 +26,8 @@ import { type RevisionType, isCommitID } from '~/components/code-revision/revisi
 import { useAppDetail } from '~/stores/app-detail';
 
 export type RecommendSource = {
+  /** 推荐 Tag 所依据的构建配置；留空时由后端使用应用默认配置的 tagConfig。 */
+  buildConfigID?: string;
   revision: string;
   revisionType: RevisionType;
 };
@@ -44,8 +46,9 @@ export function useRecommendTag(
   /** 后返回的旧请求不能覆盖更新的修订 */
   let requestSerial = 0;
 
+  /** 构建配置变化也要重新推荐，因为不同配置的 tagConfig 可能不同。 */
   function sourceKey(source: RecommendSource) {
-    return `${source.revisionType}\0${source.revision}`;
+    return `${source.buildConfigID || ''}\0${source.revisionType}\0${source.revision}`;
   }
 
   /** 半截 CommitID 不是一次有效修订 */
@@ -68,6 +71,7 @@ export function useRecommendTag(
     const requestedKey = sourceKey(source);
     const rawTag = await ApiServerService.GetRecommendedImageTag({
       appID: appDetailStore.appID,
+      ...(source.buildConfigID ? { buildConfigID: source.buildConfigID } : {}),
       revisionType: source.revisionType,
       revision: source.revision,
       // 分支仍带上兼容字段，旧服务只认 branch
@@ -99,8 +103,9 @@ export function useRecommendTag(
     return doFetch(source);
   }
 
-  /** 获取应用默认构建分支（来自 buildConfig.repoBuildConfig.defaultBranch） */
-  function getDefaultBranch(): string {
+  /** 获取默认构建分支。传入所选构建配置的默认分支时优先使用，否则取应用默认配置的分支。 */
+  function getDefaultBranch(fallbackBranch?: string): string {
+    if (fallbackBranch) return fallbackBranch;
     return get(appDetailStore, 'appDetail.buildConfig.repoBuildConfig.defaultBranch') || '';
   }
 

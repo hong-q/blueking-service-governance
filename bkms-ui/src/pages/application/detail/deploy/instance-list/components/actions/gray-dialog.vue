@@ -57,14 +57,17 @@
         :label="$t('镜像 Tag')"
         required
       >
-        <ImageSelect v-model:value="imageTag" />
+        <ImageSelect
+          ref="imageSelectRef"
+          v-model:value="imageTag"
+        />
       </Form.FormItem>
     </Form>
   </Dialog>
 </template>
 
 <script lang="ts" setup>
-  import { ref, watch } from 'vue';
+  import { nextTick, ref, watch } from 'vue';
 
   import { Alert, Dialog, Form } from 'bkui-vue';
   import { type AppInstanceOutputObj } from '~/@types/v1/instance';
@@ -92,11 +95,15 @@
   const context = useInstanceActionContext();
   const appDetailStore = useAppDetail();
   const imageTag = ref('');
+  const imageSelectRef = ref<InstanceType<typeof ImageSelect>>();
   const submitting = ref(false);
 
-  watch(visible, show => {
+  watch(visible, async show => {
     if (show) {
       imageTag.value = '';
+      // 弹窗首次打开时内容尚未挂载，等挂载后再刷新构建配置
+      await nextTick();
+      imageSelectRef.value?.reset();
     }
   });
 

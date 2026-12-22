@@ -139,13 +139,17 @@ export async function expectBuilderPersistence(
       expected.pipeline?.params,
     );
   }
-  await buildConfigPage.openBuilderConfigSideslider();
-  await buildConfigPage.expectSavedBuilderValues(expected, pipeline);
-  await buildConfigPage.cancelBuilderConfigEdit();
-  await buildConfigPage.reloadBaseInfo();
-  await buildConfigPage.openBuilderConfigSideslider();
-  await buildConfigPage.expectSavedBuilderValues(expected, pipeline);
-  await buildConfigPage.cancelBuilderConfigEdit();
+  const expectEcho = async () => {
+    await buildConfigPage.openBuilderSourceSideslider();
+    await buildConfigPage.expectSavedBuilderValues(expected, pipeline);
+    await buildConfigPage.cancelBuilderConfigEdit();
+    await buildConfigPage.openBuilderConfigSideslider();
+    await buildConfigPage.expectSavedBuilderValues(expected, pipeline);
+    await buildConfigPage.cancelBuilderConfigEdit();
+  };
+  await expectEcho();
+  await buildConfigPage.reloadBuildConfigPage();
+  await expectEcho();
 }
 
 export async function readBuilderConfig(context: ApiContext, appID: string): Promise<BuildConfigOutputObj> {

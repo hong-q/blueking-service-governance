@@ -32,6 +32,10 @@ When('我打开构建配置编辑侧栏', async ({ pages }) => {
   await pages.appDetailPage.buildConfig.openBuilderConfigSideslider();
 });
 
+When('我打开构建来源编辑侧栏', async ({ pages }) => {
+  await pages.appDetailPage.buildConfig.openBuilderSourceSideslider();
+});
+
 When('我取消构建配置编辑', async ({ pages }) => {
   await pages.appDetailPage.buildConfig.cancelBuilderConfigEdit();
 });
@@ -40,7 +44,7 @@ When('我提交无效构建配置', async ({ pages, userData }) => {
   userData.builderConfigInvalidSubmitted = await pages.appDetailPage.buildConfig.submitInvalidBuilderConfig();
 });
 
-When('我在构建配置侧栏切换来源', async ({ pages }) => {
+When('我在构建来源侧栏切换来源', async ({ pages }) => {
   await pages.appDetailPage.buildConfig.switchBuilderConfigSource();
 });
 

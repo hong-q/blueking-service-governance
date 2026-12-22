@@ -56,6 +56,8 @@ export interface DeployParams {
   appID: string;
   /** 构建分支（构建部署时必填，直接部署时忽略） */
   branch?: string;
+  /** 本次构建使用的构建配置 ID；留空时使用应用默认构建配置 */
+  buildConfigID?: string;
   envName: string;
   imageTag: string;
   /** 发布策略 ID：指定时按策略分批更新实例，仅镜像直连部署支持；不指定时一次更新全部实例 */

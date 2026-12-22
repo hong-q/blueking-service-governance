@@ -39,7 +39,7 @@
           <template #right>
             <Layout.shape
               :height="32"
-              :width="400"
+              :width="520"
             />
           </template>
         </FlexRow>
@@ -77,7 +77,7 @@
           <div class="flex">
             <Input
               v-model.trim="searchKeyword"
-              class="w-[400px]"
+              class="w-[520px]"
               clearable
               :placeholder="createPlaceholder({ type: 'input', labels: ['版本号'] })"
               type="search"

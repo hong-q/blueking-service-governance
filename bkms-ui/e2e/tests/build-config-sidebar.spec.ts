@@ -66,40 +66,57 @@ test.describe('构建配置侧栏', () => {
     ).find(pipeline => pipeline.id === builderSnapshot.buildConfig.pipelineBuildConfig?.pipelineID);
     expect(originalPipeline, '源码仓库用例需要应用原有流水线可访问，以验证切回后清空仓库配置').toBeTruthy();
     const buildConfig = pages.appDetailPage.buildConfig;
-    await buildConfig.gotoBaseInfo();
-    await buildConfig.openBuilderConfigSideslider();
+    await buildConfig.gotoBuildConfigsTab();
+    await buildConfig.openBuilderSourceSideslider();
     await buildConfig.selectBuilderSource('codeRepository');
 
     await test.step('选择仓库 A，保存并验证重新打开及刷新回显', async () => {
       await buildConfig.selectBuilderRepository(repositoryA);
-      await buildConfig.expectBuilderBranch('');
+      const expected = repositorySaveRequest(repositoryA);
+      const { defaultBranch, repoAlias, repoURL, type } = expected.codeRepo!;
+      expect(await buildConfig.selectBuilderBranchIfNeeded(repositoryA.branch), '切入源码仓库时应选择默认分支').toBe(
+        true,
+      );
+      await buildConfig.saveBuilderConfigAndExpectRequest(builderSnapshot.appID, {
+        sourceType: 'codeRepository',
+        codeRepo: { defaultBranch, repoAlias, repoURL, type },
+        pipeline: null,
+      });
+      await buildConfig.openBuilderConfigSideslider();
       await fillFormByType(buildConfig, 'RepoBuilder', {
         defaultBranch: repositoryA.branch,
         sourceDir: '.',
         dockerfile: 'Dockerfile',
       });
-      const expected = repositorySaveRequest(repositoryA);
-      await buildConfig.saveBuilderConfigAndExpectRequest(builderSnapshot.appID, expected);
+      await buildConfig.saveBuilderConfigAndExpectRequest(builderSnapshot.appID, expected, 'content');
       await expectBuilderPersistence(context, buildConfig, builderSnapshot.appID, expected);
     });
 
-    await test.step('切换仓库 B，阻止空分支保存，再保存并验证回显', async () => {
-      await buildConfig.openBuilderConfigSideslider();
+    await test.step('切换仓库 B 后校验默认分支，阻止空分支保存，再保存并验证回显', async () => {
+      const expected = repositorySaveRequest(repositoryB);
+      await buildConfig.openBuilderSourceSideslider();
       await buildConfig.selectBuilderRepository(repositoryB);
-      await buildConfig.expectBuilderBranch('');
+      const reselected = await buildConfig.selectBuilderBranchIfNeeded(repositoryB.branch);
+      await buildConfig.saveBuilderConfigAndExpectRequest(builderSnapshot.appID, expected, 'source');
+      await buildConfig.openBuilderConfigSideslider();
+      if (reselected) {
+        await buildConfig.expectBuilderBranchKeptOrReselected(repositoryA.branch, repositoryB.branch);
+      } else {
+        await buildConfig.expectBuilderBranch(repositoryA.branch);
+      }
+      await fillFormByType(buildConfig, 'RepoBuilder', { defaultBranch: '' });
       await buildConfig.expectBuilderValidationWithoutSave(builderSnapshot.appID, '默认分支');
       await fillFormByType(buildConfig, 'RepoBuilder', {
         defaultBranch: repositoryB.branch,
         sourceDir: '.',
         dockerfile: 'Dockerfile',
       });
-      const expected = repositorySaveRequest(repositoryB);
-      await buildConfig.saveBuilderConfigAndExpectRequest(builderSnapshot.appID, expected);
+      await buildConfig.saveBuilderConfigAndExpectRequest(builderSnapshot.appID, expected, 'content');
       await expectBuilderPersistence(context, buildConfig, builderSnapshot.appID, expected);
     });
 
     await test.step('从已保存的仓库 B 切回流水线，清空仓库配置并验证回显', async () => {
-      await buildConfig.openBuilderConfigSideslider();
+      await buildConfig.openBuilderSourceSideslider();
       await buildConfig.selectBuilderSource('pipeline');
       await buildConfig.selectBuilderPipeline(originalPipeline!);
       const params = pipelineValues(originalPipeline!, 'from-repository');
@@ -131,8 +148,8 @@ test.describe('构建配置侧栏', () => {
     expect(empty, '流水线前置条件不足：需要无参数流水线').toBeTruthy();
 
     const buildConfig = pages.appDetailPage.buildConfig;
-    await buildConfig.gotoBaseInfo();
-    await buildConfig.openBuilderConfigSideslider();
+    await buildConfig.gotoBuildConfigsTab();
+    await buildConfig.openBuilderSourceSideslider();
     await test.step('源码仓库与流水线互切，当前来源必填校验生效', async () => {
       await buildConfig.selectBuilderSource('codeRepository');
       await buildConfig.selectBuilderSource('pipeline');
